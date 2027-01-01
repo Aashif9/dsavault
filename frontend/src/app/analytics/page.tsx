@@ -65,7 +65,7 @@ export default function AnalyticsPage() {
           <p className="text-xs text-slate-500">
             Topics with fewer than 3 imported problems in your vault (indicates import/practice coverage, not skill weakness).
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {data.lowCoverageTopics.map((t) => (
               <div key={t.slug} className="p-2.5 rounded border border-slate-200 dark:border-slate-800 text-xs flex justify-between">
                 <span>{t.name}</span>

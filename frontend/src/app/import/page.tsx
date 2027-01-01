@@ -59,7 +59,7 @@ export default function ImportPage() {
       </div>
 
       {/* DSA Vault Sync Bookmarklet */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-4">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 sm:p-6 space-y-4">
         <div className="space-y-1">
           <h2 className="text-base font-semibold">DSA Vault Sync Bookmarklet</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -67,7 +67,7 @@ export default function ImportPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
           <a
             ref={bookmarkletRef}
             href="#drag-to-bookmarks"
@@ -76,7 +76,7 @@ export default function ImportPage() {
               e.preventDefault();
               alert("Drag this button to your browser Bookmarks Bar (Ctrl+Shift+B), then open leetcode.com and click it there.");
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm cursor-grab active:cursor-grabbing select-none transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm cursor-grab active:cursor-grabbing select-none transition-colors"
             title="Drag this button to your Bookmarks Bar, open leetcode.com, and click it"
           >
             <Bookmark className="w-4 h-4 shrink-0" />
@@ -86,7 +86,7 @@ export default function ImportPage() {
           <button
             type="button"
             onClick={handleCopyBookmarklet}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             {copiedBm ? (
               <>
@@ -104,7 +104,7 @@ export default function ImportPage() {
       </section>
 
       {/* Demonstration Video */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-3">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold">How to Import</h2>
 
         <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">

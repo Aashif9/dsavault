@@ -71,12 +71,12 @@ export function CodeViewer({ code, language = "java" }: { code: string | null; l
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <div className="overflow-x-auto p-4 font-mono text-[13px] leading-6">
+      <div className="overflow-x-auto p-3 sm:p-4 font-mono text-xs sm:text-[13px] leading-6">
         <table className="w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
               <tr key={idx} className="hover:bg-slate-200/40 dark:hover:bg-slate-900/60">
-                <td className="select-none pr-4 text-right text-slate-400 dark:text-slate-600 w-10 align-top">
+                <td className="select-none pr-3 sm:pr-4 text-right text-slate-400 dark:text-slate-600 w-8 sm:w-10 align-top">
                   {idx + 1}
                 </td>
                 <td className="whitespace-pre text-slate-800 dark:text-slate-200">

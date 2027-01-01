@@ -34,20 +34,20 @@ export default function ApproachesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="space-y-2">
+          <div className="flex lg:flex-col overflow-x-auto lg:overflow-visible gap-2 pb-2 lg:pb-0">
             {groups.map((g) => (
               <button
                 key={g.patternName}
                 onClick={() => setSelected(g)}
-                className={`w-full text-left p-3.5 rounded-lg border transition-colors flex items-center justify-between ${
+                className={`shrink-0 lg:w-full text-left p-3 sm:p-3.5 rounded-lg border transition-colors flex items-center justify-between gap-3 ${
                   selected?.patternName === g.patternName
                     ? "border-blue-500 bg-blue-500/10"
                     : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-400"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <GitBranch className="w-4 h-4 text-blue-500 shrink-0" />
-                  <span className="text-sm font-medium">{g.patternName}</span>
+                  <span className="text-xs sm:text-sm font-medium whitespace-nowrap lg:whitespace-normal">{g.patternName}</span>
                 </div>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 tabular-nums">
                   {g.problemCount}
@@ -57,15 +57,15 @@ export default function ApproachesPage() {
           </div>
 
           {selected && (
-            <div className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-5">
-              <div className="flex items-start justify-between gap-4">
+            <div className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold">{selected.patternName}</h2>
                   <p className="text-sm text-slate-500 mt-1">{selected.description}</p>
                 </div>
                 <button
                   onClick={() => downloadPdf({ mode: "APPROACH_WISE", patternName: selected.patternName })}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shrink-0"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shrink-0"
                 >
                   <FileDown className="w-4 h-4" />
                   Pattern PDF

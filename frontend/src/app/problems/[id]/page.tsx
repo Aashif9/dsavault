@@ -119,10 +119,10 @@ export default function ProblemDetailPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           <button
             onClick={() => handleRevisionUpdate({ bookmarked: !problem.bookmarked })}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md border text-xs font-medium ${
               problem.bookmarked
                 ? "border-amber-500/50 bg-amber-500/10 text-amber-500"
                 : "border-slate-300 dark:border-slate-700"
@@ -133,7 +133,7 @@ export default function ProblemDetailPage() {
           </button>
           <button
             onClick={() => handleRevisionUpdate({ difficult: !problem.difficult })}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md border text-xs font-medium ${
               problem.difficult
                 ? "border-red-500/50 bg-red-500/10 text-red-500"
                 : "border-slate-300 dark:border-slate-700"
@@ -145,14 +145,14 @@ export default function ProblemDetailPage() {
           <button
             onClick={handleRegenerate}
             disabled={analyzing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? "animate-spin" : ""}`} />
             {analyzing ? "Analyzing..." : "Regenerate AI"}
           </button>
           <button
             onClick={() => downloadPdf({ mode: "SELECTED_PROBLEMS", problemIds: [problem.id] })}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
           >
             <FileDown className="w-3.5 h-3.5" />
             Export PDF
@@ -221,7 +221,7 @@ export default function ProblemDetailPage() {
 
       {/* SECTION 4: ORIGINAL JAVA CODE & SUBMISSION COMPARISON */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
             4. Original Submitted Code ({problem.submissions.length} submission{problem.submissions.length === 1 ? "" : "s"})
           </h2>
@@ -230,7 +230,7 @@ export default function ProblemDetailPage() {
               <select
                 value={activeSub?.id || ""}
                 onChange={(e) => setSelectedSubId(e.target.value)}
-                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                className="w-full sm:w-auto px-2.5 py-2 sm:py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               >
                 {problem.submissions.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -331,8 +331,8 @@ export default function ProblemDetailPage() {
       </section>
 
       {/* SECTION 10: REVISION STATUS */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">10. Revision Status & Spaced Repetition</h2>
           <span className="text-xs text-slate-500">
             Revisions: {problem.revisionCount} {problem.nextRevisionAt ? `• Next due: ${new Date(problem.nextRevisionAt).toLocaleDateString()}` : ""}

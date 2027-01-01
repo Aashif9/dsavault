@@ -171,7 +171,7 @@ export default function RevisionPage() {
               setFlashcardOpen(!flashcardOpen);
             }}
             disabled={filteredProblems.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50"
           >
             <Sparkles className="w-4 h-4" />
             {flashcardOpen ? "Exit Active Recall" : "Start Active Recall"}
@@ -179,14 +179,14 @@ export default function RevisionPage() {
           <button
             onClick={handleRandomPick}
             disabled={filteredProblems.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
           >
             <Shuffle className="w-3.5 h-3.5" />
             Random Pick
           </button>
           <button
             onClick={() => downloadPdf({ mode: "SHORT_REVISION_NOTES" })}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
           >
             <FileDown className="w-4 h-4" />
             Revision Notes PDF
@@ -196,7 +196,7 @@ export default function RevisionPage() {
 
       {/* Mastery Progress Bar */}
       <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-2">
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
           <span className="font-medium">
             Vault Mastery: {counts.mastered} / {counts.all} problems ({masteryPct}%)
           </span>
@@ -211,18 +211,18 @@ export default function RevisionPage() {
 
       {/* Active Recall Flashcard Mode */}
       {flashcardOpen && currentFlashProblem && (
-        <div className="rounded-xl border-2 border-blue-500/40 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-xl border-2 border-blue-500/40 bg-white dark:bg-slate-900 p-4 sm:p-6 space-y-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 <span>Card {flashIndex + 1} of {filteredProblems.length}</span>
                 <span>•</span>
                 <span className="font-medium">{currentFlashProblem.difficulty}</span>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {elapsedSec}s</span>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-xl font-semibold">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <h2 className="text-lg sm:text-xl font-semibold">
                   {currentFlashProblem.leetcodeId ? `${currentFlashProblem.leetcodeId}. ` : ""}
                   {currentFlashProblem.title}
                 </h2>
@@ -251,7 +251,7 @@ export default function RevisionPage() {
             </div>
             <button
               onClick={() => setRevealed(!revealed)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
             >
               {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               {revealed ? "Hide Solution" : "Reveal Approach & Code"}
@@ -302,9 +302,9 @@ export default function RevisionPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <span className="text-xs text-slate-500">Rate recall to schedule next spaced-repetition date:</span>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
               {[
                 { status: "NEED_REVISION", label: "Again (1d)", cls: "border-amber-500/40 text-amber-600 dark:text-amber-400" },
                 { status: "DIFFICULT", label: "Difficult (1d)", cls: "border-red-500/40 text-red-600 dark:text-red-400" },
@@ -314,7 +314,7 @@ export default function RevisionPage() {
                 <button
                   key={btn.status}
                   onClick={() => handleQuickStatus(currentFlashProblem.id, btn.status)}
-                  className={`px-3 py-1.5 rounded-md border text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 ${btn.cls}`}
+                  className={`px-3 py-2 sm:py-1.5 rounded-md border text-xs font-medium text-center hover:bg-slate-100 dark:hover:bg-slate-800 ${btn.cls}`}
                 >
                   {btn.label}
                 </button>
@@ -325,7 +325,7 @@ export default function RevisionPage() {
       )}
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex overflow-x-auto sm:flex-wrap items-center gap-2 pb-1 sm:pb-0">
         {[
           { key: "not_revised", label: `Not Revised (${counts.notRevised})` },
           { key: "due", label: `Due Now (${counts.due})` },
@@ -341,7 +341,7 @@ export default function RevisionPage() {
               setFilter(tab.key as FilterKey);
               setFlashIndex(0);
             }}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium border ${
+            className={`shrink-0 px-3 py-2 sm:py-1.5 rounded-md text-xs font-medium border ${
               !activeCollection && filter === tab.key
                 ? "bg-blue-600 border-blue-600 text-white"
                 : "border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"

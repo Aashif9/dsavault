@@ -104,7 +104,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <form onSubmit={saveSettings} className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-4">
+      <form onSubmit={saveSettings} className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 sm:p-6 space-y-4">
         <h2 className="text-sm font-semibold">Profile & AI Configuration</h2>
         <div>
           <label className="block text-xs text-slate-500 mb-1">Display Name</label>
@@ -142,11 +142,11 @@ export default function SettingsPage() {
             Stored locally in your vault database (or set <code>GEMINI_API_KEY</code> env var). Get a key from Google AI Studio.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
           >
             <Save className="w-3.5 h-3.5" /> {saving ? "Saving..." : "Save Settings"}
           </button>
@@ -155,7 +155,7 @@ export default function SettingsPage() {
               type="button"
               onClick={retryPendingAi}
               disabled={retryingAi}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${retryingAi ? "animate-spin" : ""}`} />
               {retryingAi ? "Retrying..." : "Retry AI"}

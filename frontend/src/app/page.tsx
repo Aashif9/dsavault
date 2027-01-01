@@ -69,13 +69,13 @@ export default function DashboardPage() {
               : "Import your LeetCode profile to build your personal revision vault."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
           {(data.pendingAiAnalyses > 0 || data.failedAiAnalyses > 0) && (
             <button
               type="button"
               onClick={handleRetryAi}
               disabled={retryingAi}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${retryingAi ? "animate-spin" : ""}`} />
               {retryingAi ? "Retrying..." : "Retry AI"}
@@ -83,7 +83,7 @@ export default function DashboardPage() {
           )}
           <Link
             href="/import"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shrink-0"
           >
             <DownloadCloud className="w-4 h-4" />
             Import LeetCode Profile
@@ -95,7 +95,7 @@ export default function DashboardPage() {
       <LatestSubmissionCard onSynced={() => apiFetch<DashboardData>("/api/v1/dashboard").then(setData).catch(() => {})} />
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
         {stats.map((s) => (
           <div
             key={s.label}

@@ -111,12 +111,12 @@ export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
             Fetches only your newest accepted submission without re-running the full historical import.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
           <button
             type="button"
             onClick={handleExtractLatest}
             disabled={extracting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${extracting ? "animate-spin" : ""}`} />
             {extracting ? "Extracting..." : "Extract Latest Submission"}
@@ -128,7 +128,7 @@ export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
               e.preventDefault();
               alert("Drag this button to your Bookmarks Bar, open leetcode.com, and click it.");
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-grab hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-grab hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Bookmark className="w-3.5 h-3.5" />
             Latest Bookmarklet

@@ -148,34 +148,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Header + Drawer */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden h-14 flex items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-2">
+        <header className="md:hidden sticky top-0 z-40 h-14 flex items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
+          <Link href="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
             <Code2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
             <span className="font-semibold text-sm">DSA Vault</span>
-          </div>
-          <button onClick={() => setMobileOpen(!mobileOpen)} className="p-2">
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="p-2 -mr-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </header>
         {mobileOpen && (
-          <div className="md:hidden border-b border-slate-200 dark:border-slate-800 p-3 space-y-1 bg-slate-50 dark:bg-slate-900">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-700 dark:text-slate-300"
+          <div className="md:hidden fixed inset-x-0 top-14 bottom-0 z-50 flex flex-col justify-between bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 p-4 overflow-y-auto">
+            <nav className="space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                      active
+                        ? "bg-blue-600/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              {authEnabled && currentUser && (
+                <div className="px-3 py-2 rounded-md bg-slate-100 dark:bg-slate-900">
+                  <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
+                    {currentUser.fullName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">@{currentUser.username}</p>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
+                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                </button>
+                {authEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      handleLogout();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-red-500/30 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign out
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-500 px-2">Local Vault</span>
+                )}
+              </div>
+            </div>
           </div>
         )}
-        <main className="flex-1 p-5 md:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">{children}</main>
       </div>
     </div>
   );

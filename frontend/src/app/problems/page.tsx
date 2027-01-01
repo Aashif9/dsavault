@@ -144,8 +144,64 @@ export default function AllProblemsPage() {
         </select>
       </div>
 
-      {/* Table */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
+      {/* Mobile Card List */}
+      <div className="md:hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 divide-y divide-slate-200 dark:divide-slate-800">
+        {(data?.content || []).map((p) => (
+          <div key={p.id} className="p-4 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(p.id)}
+                  onChange={() => toggleSelect(p.id)}
+                  className="mt-1 shrink-0"
+                />
+                <div className="min-w-0">
+                  <Link href={`/problems/${p.id}`} className="text-sm font-medium hover:text-blue-500 inline-flex items-center gap-1.5 flex-wrap">
+                    {p.bookmarked && <Bookmark className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />}
+                    <span>{p.leetcodeId ? `${p.leetcodeId}. ` : ""}{p.title}</span>
+                  </Link>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">
+                    {p.detectedApproach || p.dsaPattern || "No pattern detected"}
+                  </div>
+                </div>
+              </div>
+              <span className={`text-xs font-medium shrink-0 ${
+                p.difficulty === "EASY" ? "text-emerald-500"
+                  : p.difficulty === "MEDIUM" ? "text-amber-500"
+                  : p.difficulty === "HARD" ? "text-red-500" : "text-slate-400"
+              }`}>
+                {p.difficulty}
+              </span>
+            </div>
+            {p.topics.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pl-6">
+                {p.topics.slice(0, 3).map((t) => (
+                  <span key={t.id} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">
+                    {t.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pl-6 text-[11px] text-slate-500">
+              <div className="flex items-center gap-2">
+                <span className="uppercase font-mono">{p.primaryLanguage}</span>
+                <span>•</span>
+                <span>AI: {p.analysisStatus}</span>
+              </div>
+              <span>{p.revisionStatus.replace("_", " ")}</span>
+            </div>
+          </div>
+        ))}
+        {(!data || data.content.length === 0) && (
+          <div className="px-4 py-10 text-center text-xs text-slate-500">
+            No problems match your filters. Import your LeetCode profile or upload an export file to get started.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 border-b border-slate-200 dark:border-slate-800">
@@ -226,7 +282,7 @@ export default function AllProblemsPage() {
 
       {/* Pagination */}
       {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
           <span>
             Page {data.number + 1} of {data.totalPages} ({data.totalElements} problems)
           </span>
@@ -234,14 +290,14 @@ export default function AllProblemsPage() {
             <button
               disabled={page === 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Prev
             </button>
             <button
               disabled={page + 1 >= data.totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
             >
               Next <ChevronRight className="w-3.5 h-3.5" />
             </button>
