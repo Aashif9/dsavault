@@ -15,6 +15,14 @@ public interface CodeAnalysisRepository extends JpaRepository<CodeAnalysis, UUID
     List<CodeAnalysis> findByProblemUserIdAndStatus(UUID userId, AnalysisStatus status);
     long countByProblemUserIdAndStatus(UUID userId, AnalysisStatus status);
 
+    @Query("SELECT c FROM CodeAnalysis c WHERE c.problem.user.id = :userId AND c.status = :status " +
+           "AND c.analysisVersion = (SELECT MAX(c2.analysisVersion) FROM CodeAnalysis c2 WHERE c2.submission.id = c.submission.id)")
+    List<CodeAnalysis> findLatestByProblemUserIdAndStatus(@Param("userId") UUID userId, @Param("status") AnalysisStatus status);
+
+    @Query("SELECT COUNT(c) FROM CodeAnalysis c WHERE c.problem.user.id = :userId AND c.status = :status " +
+           "AND c.analysisVersion = (SELECT MAX(c2.analysisVersion) FROM CodeAnalysis c2 WHERE c2.submission.id = c.submission.id)")
+    long countLatestByProblemUserIdAndStatus(@Param("userId") UUID userId, @Param("status") AnalysisStatus status);
+
     @Query("SELECT DISTINCT c.dsaPattern FROM CodeAnalysis c WHERE c.problem.user.id = :userId AND c.status = 'COMPLETED' AND c.dsaPattern IS NOT NULL")
     List<String> findDistinctPatternsByUserId(@Param("userId") UUID userId);
 

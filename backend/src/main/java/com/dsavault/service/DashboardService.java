@@ -67,10 +67,10 @@ public class DashboardService {
         UUID userId = user.getId();
         long uniqueProblems = problemRepository.countByUserId(userId);
         long acceptedSolutions = submissionRepository.countByUserIdAndStatusIgnoreCase(userId, "Accepted");
-        long analyzed = codeAnalysisRepository.countByProblemUserIdAndStatus(userId, AnalysisStatus.COMPLETED);
-        long pending = codeAnalysisRepository.countByProblemUserIdAndStatus(userId, AnalysisStatus.PENDING)
-                + codeAnalysisRepository.countByProblemUserIdAndStatus(userId, AnalysisStatus.PROCESSING);
-        long failed = codeAnalysisRepository.countByProblemUserIdAndStatus(userId, AnalysisStatus.FAILED);
+        long analyzed = codeAnalysisRepository.countLatestByProblemUserIdAndStatus(userId, AnalysisStatus.COMPLETED);
+        long pending = codeAnalysisRepository.countLatestByProblemUserIdAndStatus(userId, AnalysisStatus.PENDING)
+                + codeAnalysisRepository.countLatestByProblemUserIdAndStatus(userId, AnalysisStatus.PROCESSING);
+        long failed = codeAnalysisRepository.countLatestByProblemUserIdAndStatus(userId, AnalysisStatus.FAILED);
         List<String> distinctPatterns = codeAnalysisRepository.findDistinctPatternsByUserId(userId);
         long requiringRevision = problemRepository.countByUserIdAndRevisionStatusIn(
                 userId, List.of(RevisionStatus.NOT_REVISED, RevisionStatus.NEED_REVISION, RevisionStatus.DIFFICULT));
