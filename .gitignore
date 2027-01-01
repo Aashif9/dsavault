@@ -1,0 +1,29 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local databases & backups
+backend/data/
+*.mv.db
+*.trace.db
+*.lock.db
+*.bak
+dsavault-backup-*.zip
+
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+dist/
+build/
+target/
+*.tsbuildinfo
+.vercel/
+.DS_Store
+*.log
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml

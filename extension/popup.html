@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DSA Vault Extractor</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; width: 360px; padding: 16px; background: #0f172a; color: #f8fafc; margin: 0; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    p.sub { font-size: 12px; color: #94a3b8; margin: 0 0 12px; }
+    label { display: block; font-size: 11px; color: #cbd5e1; margin: 8px 0 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 12px; }
+    button { width: 100%; margin-top: 10px; padding: 9px; border: none; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer; }
+    .primary { background: #2563eb; color: #fff; }
+    .primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .secondary { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+    .danger { background: #7f1d1d; color: #fecaca; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+    .stat { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 8px; text-align: center; }
+    .stat .val { font-size: 15px; font-weight: 700; }
+    .stat .lbl { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+    .status { margin-top: 10px; padding: 9px; border-radius: 6px; background: #1e293b; font-size: 11px; line-height: 1.45; color: #cbd5e1; }
+    .note { font-size: 10px; color: #64748b; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>DSA Vault Extractor</h1>
+  <p class="sub">Runs in the background so you can close this popup anytime.</p>
+
+  <label for="vaultUrl">DSA Vault Backend URL</label>
+  <input id="vaultUrl" type="text" placeholder="http://localhost:8080" />
+
+  <label for="vaultToken">Extension Token (Optional for Local Vault)</label>
+  <input id="vaultToken" type="password" placeholder="Leave blank for local mode" />
+
+  <label for="langMode">Language Mode</label>
+  <select id="langMode">
+    <option value="java_priority">Prioritize Java + Keep C++/SQL/Others (Recommended)</option>
+    <option value="java_only">Java Only</option>
+  </select>
+
+  <button id="latestBtn" class="primary">Extract Latest Submission</button>
+  <button id="syncBtn" class="secondary">Sync All Solved &amp; Historical Code</button>
+  <button id="cancelBtn" class="danger" style="display:none;">Cancel Sync</button>
+  <button id="downloadBtn" class="secondary">Download JSON Backup</button>
+
+  <div class="stats">
+    <div class="stat"><div id="stProblems" class="val">0</div><div class="lbl">Problems</div></div>
+    <div class="stat"><div id="stSubs" class="val">0</div><div class="lbl">Accepted</div></div>
+    <div class="stat"><div id="stCodes" class="val">0</div><div class="lbl">Codes</div></div>
+  </div>
+
+  <div id="status" class="status">Ready. Make sure you are signed in to leetcode.com in Chrome.</div>
+  <p class="note">Security: Your LeetCode session cookie never leaves your browser.</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

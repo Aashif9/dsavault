@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "DSA Vault — LeetCode Submission Extractor",
+  "version": "1.2.0",
+  "description": "Automatically extracts your solved LeetCode problems, historical accepted submissions, and Java source code from your active browser session into DSA Vault.",
+  "permissions": [
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://leetcode.com/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8080/*",
+    "https://*.onrender.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "https://*.vercel.app/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "DSA Vault Extractor"
+  }
+}
