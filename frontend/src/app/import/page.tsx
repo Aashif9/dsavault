@@ -1,26 +1,15 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { DownloadCloud, RefreshCw, AlertCircle, CheckCircle2, Globe, Bookmark, ShieldCheck } from "lucide-react";
-import { apiFetch, getOrCreateVaultToken, rotateVaultToken } from "@/lib/api";
-import { ImportJob } from "@/lib/types";
-import { LatestSubmissionCard } from "@/components/LatestSubmissionCard";
+import { Bookmark, Check, Copy, Play } from "lucide-react";
+import { getOrCreateVaultToken } from "@/lib/api";
 
-function stageBadgeColor(status?: string) {
-  switch (status) {
-    case "COMPLETED":
-      return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
-    case "RUNNING":
-      return "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30";
-    case "INCOMPLETE":
-    case "PENDING_EXTENSION":
-      return "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30";
-    case "FAILED":
-      return "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30";
-    default:
-      return "bg-slate-500/10 text-slate-500 border-slate-500/20";
-  }
-}
+/**
+ * Configure the demonstration video URL here (e.g., "/demo/import-walkthrough.mp4"
+ * placed in frontend/public/demo/, or an external MP4/WebM/embed URL).
+ * Leave empty ("") to show the video placeholder.
+ */
+const DEMO_VIDEO_URL: string = "/demo/import-walkthrough.mp4";
 
 function buildDirectSyncBookmarklet(apiBase: string, vaultToken: string): string {
   const cleanBase = apiBase.replace(/\/+$/, "").replace(/'/g, "");
@@ -29,132 +18,18 @@ function buildDirectSyncBookmarklet(apiBase: string, vaultToken: string): string
   return `javascript:${encodeURIComponent(script)}`;
 }
 
+function isEmbedUrl(url: string): boolean {
+  return /youtube\.com\/embed\/|player\.vimeo\.com\/|loom\.com\/embed\//i.test(url);
+}
+
 export default function ImportPage() {
-  const [usernameOrUrl, setUsernameOrUrl] = useState("");
-  const [activeJob, setActiveJob] = useState<ImportJob | null>(null);
-  const [history, setHistory] = useState<ImportJob[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [extensionReady, setExtensionReady] = useState(false);
   const [vaultToken, setVaultToken] = useState("");
   const [copiedBm, setCopiedBm] = useState(false);
   const bookmarkletRef = useRef<HTMLAnchorElement | null>(null);
-  const [extProgress, setExtProgress] = useState<{
-    running?: boolean;
-    stage?: string;
-    message?: string;
-    problemsDiscovered?: number;
-    submissionsDiscovered?: number;
-    codesExtracted?: number;
-    error?: string | null;
-  } | null>(null);
-
-  const loadHistory = async () => {
-    try {
-      const jobs = await apiFetch<ImportJob[]>("/api/v1/import/jobs");
-      setHistory(jobs);
-      if (!activeJob && jobs.length > 0) setActiveJob(jobs[0]);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load import history");
-    }
-  };
 
   useEffect(() => {
-    loadHistory();
-    getOrCreateVaultToken().then(setVaultToken).catch(() => {});
-
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== window || !event.data) return;
-      if (event.data.type === "DSA_VAULT_EXTENSION_READY") {
-        setExtensionReady(true);
-      }
-      if (event.data.type === "DSA_VAULT_SYNC_PROGRESS") {
-        setExtProgress(event.data.state);
-        if (event.data.state && !event.data.state.running) {
-          loadHistory();
-        }
-      }
-    };
-    window.addEventListener("message", onMessage);
-    window.postMessage({ type: "DSA_VAULT_PING_EXTENSION" }, "*");
-    return () => window.removeEventListener("message", onMessage);
+    getOrCreateVaultToken().then(setVaultToken).catch(() => { });
   }, []);
-
-  useEffect(() => {
-    if (!activeJob || (activeJob.status !== "RUNNING" && activeJob.pendingAnalyses === 0)) return;
-    const timer = setInterval(async () => {
-      try {
-        const updated = await apiFetch<ImportJob>(`/api/v1/import/jobs/${activeJob.id}`);
-        setActiveJob(updated);
-      } catch {
-        // ignore transient poll error
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [activeJob]);
-
-  const triggerExtensionSync = () => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-  const bookmarkletHref = buildDirectSyncBookmarklet(apiBase, vaultToken);
-
-  // Set javascript: href via DOM ref so React 19 does not block/neutralize it
-  useEffect(() => {
-    if (bookmarkletRef.current) {
-      bookmarkletRef.current.setAttribute("href", bookmarkletHref);
-    }
-  }, [bookmarkletHref]);
-    window.postMessage(
-      {
-        type: "DSA_VAULT_REQUEST_SYNC",
-        payload: { vaultUrl: apiBase, vaultToken, langMode: "java_priority" },
-      },
-      "*"
-    );
-  };
-
-  const handleProfileImport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const job = await apiFetch<ImportJob>("/api/v1/import/profile", {
-        method: "POST",
-        body: JSON.stringify({ usernameOrUrl }),
-      });
-      setActiveJob(job);
-      await loadHistory();
-      if (extensionReady) {
-        triggerExtensionSync();
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Profile import failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRetry = async (jobId: string) => {
-    try {
-      const updated = await apiFetch<ImportJob>(`/api/v1/import/jobs/${jobId}/retry`, { method: "POST" });
-      setActiveJob(updated);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Retry failed");
-    }
-  };
-
-  const prepareBookmarkletToken = async () => {
-    try {
-      const tok = await rotateVaultToken();
-      setVaultToken(tok);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to prepare sync token");
-    }
-  };
-
-  const isPartialCount =
-    activeJob &&
-    activeJob.profileTotalSolved > 0 &&
-    activeJob.problemsImported < activeJob.profileTotalSolved;
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
   const bookmarkletHref = buildDirectSyncBookmarklet(apiBase, vaultToken);
@@ -166,279 +41,108 @@ export default function ImportPage() {
     }
   }, [bookmarkletHref]);
 
+  const handleCopyBookmarklet = () => {
+    navigator.clipboard.writeText(bookmarkletHref);
+    setCopiedBm(true);
+    setTimeout(() => setCopiedBm(false), 2000);
+  };
+
+  const videoUrl = DEMO_VIDEO_URL.trim();
+
   return (
-    <div className="space-y-8">
+    <div className="max-w-3xl space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Import LeetCode Profile &amp; Solutions</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Verify your public profile, connect your authenticated LeetCode browser session for full historical Java source code, or upload an export file.
+        <h1 className="text-2xl font-semibold tracking-tight">Import LeetCode Solutions</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          Import your LeetCode problems and historical accepted Java solutions into DSA Vault.
         </p>
       </div>
 
-      {error && (
-        <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-500 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          {error}
-        </div>
-      )}
-
-      <LatestSubmissionCard onSynced={loadHistory} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Step 1: Public Profile Import */}
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <DownloadCloud className="w-5 h-5 text-blue-500" />
-              <h2 className="text-base font-semibold">1. Public Profile Import (Stage A)</h2>
-            </div>
-            <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-              Public Stats Only
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Verifies your LeetCode username, retrieves total solved counts, and discovers up to ~20 recent public submissions. (Public endpoints do not expose private historical source code.)
+      {/* DSA Vault Sync Bookmarklet */}
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold">DSA Vault Sync Bookmarklet</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Drag this button to your browser&apos;s bookmarks bar, open LeetCode while signed in, and click it to start importing.
           </p>
-          <form onSubmit={handleProfileImport} className="flex gap-2">
-            <input
-              type="text"
-              required
-              value={usernameOrUrl}
-              onChange={(e) => setUsernameOrUrl(e.target.value)}
-              placeholder="https://leetcode.com/u/HYGywBxlEf/"
-              className="flex-1 px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium disabled:opacity-50"
-            >
-              {loading ? "Verifying..." : "Import Profile"}
-            </button>
-          </form>
         </div>
 
-        {/* Step 2: Authenticated Full Historical Import */}
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-500" />
-              <h2 className="text-base font-semibold">2. Authenticated Full Import (Stages B–E)</h2>
-            </div>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                extensionReady
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-              }`}
-            >
-              {extensionReady ? "Extension Connected ✓" : "Bookmarklet / Extension"}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Extracts all solved problems, historical accepted submissions, and Java source codes directly inside your browser. Your <code>LEETCODE_SESSION</code> cookie never leaves your browser.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {extensionReady && (
-              <button
-                type="button"
-                onClick={triggerExtensionSync}
-                disabled={Boolean(extProgress?.running)}
-                className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50"
-              >
-                {extProgress?.running ? "Syncing..." : "Auto-Sync Full History"}
-              </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            ref={bookmarkletRef}
+            href="#drag-to-bookmarks"
+            draggable
+            onClick={(e) => {
+              e.preventDefault();
+              alert("Drag this button to your browser Bookmarks Bar (Ctrl+Shift+B), then open leetcode.com and click it there.");
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm cursor-grab active:cursor-grabbing select-none transition-colors"
+            title="Drag this button to your Bookmarks Bar, open leetcode.com, and click it"
+          >
+            <Bookmark className="w-4 h-4 shrink-0" />
+            DSA Vault Sync
+          </a>
+
+          <button
+            type="button"
+            onClick={handleCopyBookmarklet}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            {copiedBm ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-500" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                Copy Bookmarklet
+              </>
             )}
-            <a
-              ref={bookmarkletRef}
-              href="#drag-to-bookmarks"
-              onClick={(e) => {
-                e.preventDefault();
-                alert("Drag this button to your Chrome Bookmarks Bar (Ctrl+Shift+B), then open leetcode.com and click it there.");
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-medium cursor-grab"
-              title="Drag this button to your Bookmarks Bar, open leetcode.com, and click it"
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-              DSA Vault Sync (Drag to Bookmarks)
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(bookmarkletHref);
-                setCopiedBm(true);
-                setTimeout(() => setCopiedBm(false), 2000);
-              }}
-              className="px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {copiedBm ? "Copied URL ✓" : "Copy Bookmarklet URL"}
-            </button>
-            <button
-              type="button"
-              onClick={prepareBookmarkletToken}
-              className="px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {vaultToken ? "Sync Token Ready ✓ (Rotate)" : "Attach Auth Token"}
-            </button>
-          </div>
-          {extProgress && (
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-              <div className="font-medium">
-                Browser Sync ({extProgress.stage || "IDLE"}): {extProgress.message}
-              </div>
-              <div className="text-slate-500">
-                Problems: {extProgress.problemsDiscovered ?? 0} • Accepted: {extProgress.submissionsDiscovered ?? 0} • Codes Extracted: {extProgress.codesExtracted ?? 0}
-              </div>
-            </div>
-          )}
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* Live Staged Import Progress */}
-      {activeJob && (
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Live Staged Import Progress</h2>
-              {isPartialCount && (
-                <p className="text-xs text-amber-500 mt-0.5">
-                  Public import only: {activeJob.problemsImported} of {activeJob.profileTotalSolved} solved problems imported. Use Authenticated Full Import above to extract all problems and Java source codes.
+      {/* Demonstration Video */}
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-3">
+        <h2 className="text-base font-semibold">How to Import</h2>
+
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
+          {videoUrl ? (
+            isEmbedUrl(videoUrl) ? (
+              <iframe
+                src={videoUrl}
+                title="DSA Vault Sync Demonstration"
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            ) : (
+              <video
+                src={videoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full h-full object-contain bg-black"
+              />
+            )
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-gradient-to-br from-slate-100 via-slate-50 to-slate-200/70 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900">
+              <div className="w-14 h-14 rounded-full bg-blue-600/90 text-white flex items-center justify-center shadow-lg">
+                <Play className="w-6 h-6 fill-current ml-0.5" />
+              </div>
+              <div className="space-y-1 max-w-md">
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  Demonstration Video Placeholder
                 </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {(activeJob.analysesFailed > 0 || activeJob.pendingAnalyses > 0) && (
-                <button
-                  onClick={() => handleRetry(activeJob.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Retry Failed / Resume AI
-                </button>
-              )}
-              <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${stageBadgeColor(activeJob.status)}`}>
-                {activeJob.status}
-              </span>
-            </div>
-          </div>
-
-          {activeJob.stages && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-              {[
-                { label: "Stage A: Profile", status: activeJob.stages.stageA },
-                { label: "Stage B: All Problems", status: activeJob.stages.stageB },
-                { label: "Stage C: Submissions", status: activeJob.stages.stageC },
-                { label: "Stage D: Source Code", status: activeJob.stages.stageD },
-                { label: "Stage E: DB Persist", status: activeJob.stages.stageE },
-                { label: "Stage F: AI Analysis", status: activeJob.stages.stageF },
-              ].map((st) => (
-                <div key={st.label} className={`p-2.5 rounded-md border ${stageBadgeColor(st.status)}`}>
-                  <div className="font-medium truncate">{st.label}</div>
-                  <div className="text-[11px] mt-0.5 opacity-90">{st.status}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-sm font-semibold flex items-center justify-center gap-1">
-                {activeJob.profileVerified && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                {activeJob.profileVerified ? `${activeJob.profileTotalSolved} Solved` : "Pending"}
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Shows signing in to LeetCode, dragging DSA Vault Sync to the bookmarks bar, and clicking it on LeetCode to start importing.
+                </p>
               </div>
-              <div className="text-[11px] text-slate-500 mt-1">Profile Verified</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums">
-                {activeJob.problemsImported}
-                {activeJob.profileTotalSolved > 0 ? ` / ${activeJob.profileTotalSolved}` : ""}
-              </div>
-              <div className="text-[11px] text-slate-500">Problems Imported</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums">{activeJob.submissionsDiscovered}</div>
-              <div className="text-[11px] text-slate-500">Historical Submissions</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums">{activeJob.acceptedSubmissions}</div>
-              <div className="text-[11px] text-slate-500">Accepted</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums">{activeJob.javaSubmissions}</div>
-              <div className="text-[11px] text-slate-500">Java Submissions</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums">{activeJob.codesExtracted}</div>
-              <div className="text-[11px] text-slate-500">Codes Extracted</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums text-emerald-500">{activeJob.analysesCompleted}</div>
-              <div className="text-[11px] text-slate-500">AI Completed</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums text-red-500">{activeJob.analysesFailed}</div>
-              <div className="text-[11px] text-slate-500">Failed Records</div>
-            </div>
-            <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <div className="text-lg font-semibold tabular-nums text-amber-500">{activeJob.pendingAnalyses}</div>
-              <div className="text-[11px] text-slate-500">Pending AI</div>
-            </div>
-          </div>
-
-          {activeJob.errorMessage && (
-            <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-              <strong>Failure Reason:</strong> {activeJob.errorMessage}
-            </div>
-          )}
-
-          {activeJob.guidanceMessage && (
-            <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300">
-              {activeJob.guidanceMessage}
             </div>
           )}
         </div>
-      )}
-
-      {/* Import History */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-semibold">
-          Import History
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Source</th>
-                <th className="px-4 py-2.5">Username</th>
-                <th className="px-4 py-2.5">Problems</th>
-                <th className="px-4 py-2.5">Submissions</th>
-                <th className="px-4 py-2.5">Java</th>
-                <th className="px-4 py-2.5">Codes</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Started</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {history.map((h) => (
-                <tr key={h.id} onClick={() => setActiveJob(h)} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-2.5 font-medium">{h.sourceType}</td>
-                  <td className="px-4 py-2.5">{h.leetcodeUsername || "—"}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{h.problemsImported}{h.profileTotalSolved > 0 ? ` / ${h.profileTotalSolved}` : ""}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{h.submissionsDiscovered}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{h.javaSubmissions}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{h.codesExtracted}</td>
-                  <td className="px-4 py-2.5">{h.status}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{new Date(h.startedAt).toLocaleString()}</td>
-                </tr>
-              ))}
-              {history.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-slate-500">No imports yet.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
