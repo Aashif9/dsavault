@@ -4,9 +4,61 @@
 
 @layer base {
   body {
-    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-inter), "DM Sans", ui-sans-serif, system-ui, sans-serif;
   }
   code, pre {
-    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
+}
+
+/* TakeUForward-inspired Dark Theme Palette */
+.dark {
+  color-scheme: dark;
+
+  /* Core TakeUForward Surface & Text Tokens */
+  --tuf-bg-base: #121212;
+  --tuf-bg-elevated: #181818;
+  --tuf-bg-card: #1f1f1f;
+  --tuf-bg-card-hover: #262626;
+  --tuf-bg-recessed: #0e0e0e;
+  --tuf-border: #2b2b2b;
+  --tuf-border-subtle: #222222;
+  --tuf-border-strong: #333333;
+  --tuf-text-primary: #ffffff;
+  --tuf-text-secondary: #c9c9c9;
+  --tuf-text-muted: #9b9b9b;
+  --tuf-accent: #4a8bf7;
+  --tuf-accent-hover: #2875f5;
+  --tuf-accent-pressed: #0b60ef;
+  --tuf-accent-tint: #202a3c;
+
+  /* Map Tailwind dark-mode slate & blue tokens to TakeUForward's neutral charcoal + #4a8bf7 palette */
+  --color-slate-950: #121212;
+  --color-slate-900: #1f1f1f;
+  --color-slate-800: #2b2b2b;
+  --color-slate-700: #333333;
+  --color-slate-600: #4a4a4a;
+  --color-slate-500: #9b9b9b;
+  --color-slate-400: #c1c4cc;
+  --color-slate-300: #c9c9c9;
+  --color-slate-200: #e2e2e2;
+  --color-slate-100: #ffffff;
+  --color-slate-50: #181818;
+
+  --color-blue-400: #679ef8;
+  --color-blue-500: #4a8bf7;
+  --color-blue-600: #4a8bf7;
+  --color-blue-700: #2875f5;
+
+  --color-emerald-400: #29ad4d;
+  --color-emerald-500: #29ad4d;
+  --color-amber-400: #f3be43;
+  --color-amber-500: #f3be43;
+  --color-red-400: #eb3b3e;
+  --color-red-500: #df3f3a;
+}
+
+.dark body {
+  background-color: var(--tuf-bg-base);
+  color: var(--tuf-text-primary);
 }
