@@ -78,7 +78,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${retryingAi ? "animate-spin" : ""}`} />
-              {retryingAi ? "Queuing AI..." : `Retry AI (${data.pendingAiAnalyses + data.failedAiAnalyses})`}
+              {retryingAi ? "Retrying..." : "Retry AI"}
             </button>
           )}
           <Link

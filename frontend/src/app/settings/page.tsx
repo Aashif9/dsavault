@@ -158,9 +158,7 @@ export default function SettingsPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${retryingAi ? "animate-spin" : ""}`} />
-              {retryingAi
-                ? "Queuing AI Analyses..."
-                : `Retry Pending / Failed AI${pendingAiCount > 0 ? ` (${pendingAiCount})` : ""}`}
+              {retryingAi ? "Retrying..." : "Retry AI"}
             </button>
           )}
           {savedMsg && <span className="text-xs text-emerald-500">{savedMsg}</span>}
