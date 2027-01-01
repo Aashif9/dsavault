@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Key, Save, Copy, Check, RefreshCw } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, retryPendingAiAnalyses } from "@/lib/api";
 import { DashboardData, UserProfile } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -13,11 +13,19 @@ export default function SettingsPage() {
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [pendingAiCount, setPendingAiCount] = useState(0);
   const [retryingAi, setRetryingAi] = useState(false);
-  const [retryMsg, setRetryMsg] = useState<string | null>(null);
+  const [retryMsg, setRetryMsg] = useState<{ text: string; isError: boolean } | null>(null);
+
+  const refreshPendingCount = () => {
+    apiFetch<DashboardData>("/api/v1/dashboard")
+      .then((d) => setPendingAiCount((d.pendingAiAnalyses || 0) + (d.failedAiAnalyses || 0)))
+      .catch(() => {});
+  };
 
   useEffect(() => {
     apiFetch<{ authEnabled: boolean }>("/api/v1/auth/mode").then((r) => setAuthEnabled(r.authEnabled)).catch(() => {});
@@ -27,24 +35,21 @@ export default function SettingsPage() {
       setPreferredAiModel(u.preferredAiModel);
     });
     apiFetch<{ models: string[] }>("/api/v1/me/ai-models").then((r) => setModels(r.models)).catch(() => {});
-    apiFetch<DashboardData>("/api/v1/dashboard")
-      .then((d) => setPendingAiCount((d.pendingAiAnalyses || 0) + (d.failedAiAnalyses || 0)))
-      .catch(() => {});
+    refreshPendingCount();
   }, []);
 
   const retryPendingAi = async () => {
     setRetryingAi(true);
     setRetryMsg(null);
     try {
-      const res = await apiFetch<{ queuedCount: number; message: string }>("/api/v1/import/retry-pending-ai", {
-        method: "POST",
-      });
-      setRetryMsg(res.message);
-      if (res.queuedCount === 0) {
-        setPendingAiCount(0);
-      }
+      const res = await retryPendingAiAnalyses();
+      setRetryMsg({ text: res.message, isError: false });
+      refreshPendingCount();
     } catch (e) {
-      setRetryMsg(e instanceof Error ? e.message : "Failed to retry AI analyses");
+      setRetryMsg({
+        text: e instanceof Error ? e.message : "Failed to retry AI analyses",
+        isError: true,
+      });
     } finally {
       setRetryingAi(false);
     }
@@ -52,18 +57,27 @@ export default function SettingsPage() {
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = await apiFetch<UserProfile>("/api/v1/me/settings", {
-      method: "PATCH",
-      body: JSON.stringify({
-        displayName,
-        preferredAiModel,
-        ...(geminiApiKey.trim() ? { geminiApiKey: geminiApiKey.trim() } : {}),
-      }),
-    });
-    setProfile(updated);
-    setGeminiApiKey("");
-    setSavedMsg("Settings saved.");
-    setTimeout(() => setSavedMsg(null), 2000);
+    setSaving(true);
+    setSavedMsg(null);
+    setSaveError(null);
+    try {
+      const updated = await apiFetch<UserProfile>("/api/v1/me/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          displayName,
+          preferredAiModel,
+          ...(geminiApiKey.trim() ? { geminiApiKey: geminiApiKey.trim() } : {}),
+        }),
+      });
+      setProfile(updated);
+      setGeminiApiKey("");
+      setSavedMsg("Settings saved.");
+      setTimeout(() => setSavedMsg(null), 5000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save settings");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const generateToken = async () => {
@@ -131,9 +145,10 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
           >
-            <Save className="w-3.5 h-3.5" /> Save Settings
+            <Save className="w-3.5 h-3.5" /> {saving ? "Saving..." : "Save Settings"}
           </button>
           {(profile?.hasGeminiApiKey || pendingAiCount > 0) && (
             <button
@@ -149,7 +164,12 @@ export default function SettingsPage() {
             </button>
           )}
           {savedMsg && <span className="text-xs text-emerald-500">{savedMsg}</span>}
-          {retryMsg && <span className="text-xs text-blue-500">{retryMsg}</span>}
+          {saveError && <span className="text-xs text-red-500">{saveError}</span>}
+          {retryMsg && (
+            <span className={`text-xs ${retryMsg.isError ? "text-red-500" : "text-emerald-500"}`}>
+              {retryMsg.text}
+            </span>
+          )}
         </div>
       </form>
 

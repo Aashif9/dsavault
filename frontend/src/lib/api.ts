@@ -180,3 +180,28 @@ export async function downloadPdf(payload: {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export async function retryPendingAiAnalyses(): Promise<{ queuedCount: number; message: string }> {
+  try {
+    return await apiFetch<{ queuedCount: number; message: string }>("/api/v1/import/retry-pending-ai", {
+      method: "POST",
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    // Fallback for backends that have not been restarted/redeployed with /retry-pending-ai
+    if (msg.includes("No static resource") || msg.includes("404") || msg.includes("Not Found")) {
+      const jobs = await apiFetch<{ id: string }[]>("/api/v1/import/jobs");
+      if (jobs.length > 0) {
+        const res = await apiFetch<{ guidanceMessage?: string; pendingAnalyses?: number }>(
+          `/api/v1/import/jobs/${jobs[0].id}/retry`,
+          { method: "POST" }
+        );
+        return {
+          queuedCount: res.pendingAnalyses ?? 1,
+          message: res.guidanceMessage || "Queued pending/failed analyses for Gemini processing.",
+        };
+      }
+    }
+    throw err;
+  }
+}

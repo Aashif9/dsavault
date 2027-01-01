@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { DownloadCloud, ArrowRight, RotateCcw, Sparkles, CheckCircle2, Clock, RefreshCw } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, retryPendingAiAnalyses } from "@/lib/api";
 import { DashboardData } from "@/lib/types";
 import { LatestSubmissionCard } from "@/components/LatestSubmissionCard";
 
@@ -25,7 +25,7 @@ export default function DashboardPage() {
   const handleRetryAi = async () => {
     setRetryingAi(true);
     try {
-      await apiFetch("/api/v1/import/retry-pending-ai", { method: "POST" });
+      await retryPendingAiAnalyses();
       await loadDashboard();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to retry AI analyses");
