@@ -77,6 +77,11 @@ public class ImportController {
         return ResponseEntity.ok(importService.retryFailedAnalyses(user, jobId));
     }
 
+    @PostMapping("/retry-pending-ai")
+    public ResponseEntity<Map<String, Object>> retryPendingAi(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(importService.retryAllPendingAnalyses(user));
+    }
+
     @GetMapping("/jobs")
     public ResponseEntity<List<ImportJobResponse>> history(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(importService.getImportHistory(user));

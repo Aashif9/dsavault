@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { DownloadCloud, ArrowRight, RotateCcw, Sparkles, CheckCircle2, Clock } from "lucide-react";
+import { DownloadCloud, ArrowRight, RotateCcw, Sparkles, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { DashboardData } from "@/lib/types";
 import { LatestSubmissionCard } from "@/components/LatestSubmissionCard";
@@ -11,13 +11,28 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryingAi, setRetryingAi] = useState(false);
 
-  useEffect(() => {
+  const loadDashboard = () =>
     apiFetch<DashboardData>("/api/v1/dashboard")
       .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e) => setError(e.message));
+
+  useEffect(() => {
+    loadDashboard().finally(() => setLoading(false));
   }, []);
+
+  const handleRetryAi = async () => {
+    setRetryingAi(true);
+    try {
+      await apiFetch("/api/v1/import/retry-pending-ai", { method: "POST" });
+      await loadDashboard();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to retry AI analyses");
+    } finally {
+      setRetryingAi(false);
+    }
+  };
 
   if (loading) {
     return <div className="text-sm text-slate-500">Loading dashboard metrics...</div>;
@@ -54,13 +69,26 @@ export default function DashboardPage() {
               : "Import your LeetCode profile to build your personal revision vault."}
           </p>
         </div>
-        <Link
-          href="/import"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shrink-0"
-        >
-          <DownloadCloud className="w-4 h-4" />
-          Import LeetCode Profile
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {(data.pendingAiAnalyses > 0 || data.failedAiAnalyses > 0) && (
+            <button
+              type="button"
+              onClick={handleRetryAi}
+              disabled={retryingAi}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${retryingAi ? "animate-spin" : ""}`} />
+              {retryingAi ? "Queuing AI..." : `Retry AI (${data.pendingAiAnalyses + data.failedAiAnalyses})`}
+            </button>
+          )}
+          <Link
+            href="/import"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shrink-0"
+          >
+            <DownloadCloud className="w-4 h-4" />
+            Import LeetCode Profile
+          </Link>
+        </div>
       </div>
 
       {/* Extract Latest Submission (Incremental 1-Click) */}

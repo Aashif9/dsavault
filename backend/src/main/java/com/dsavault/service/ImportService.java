@@ -353,19 +353,38 @@ public class ImportService {
         ImportJob job = importJobRepository.findByIdAndUserId(jobId, user.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Import job not found"));
 
-        List<CodeAnalysis> toRetry = new ArrayList<>();
-        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(user.getId(), AnalysisStatus.FAILED));
-        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(user.getId(), AnalysisStatus.PENDING));
-        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(user.getId(), AnalysisStatus.PROCESSING));
+        List<CodeAnalysis> toRetry = findRetryableAnalyses(user.getId());
 
         job.setAnalysesFailed(0);
         job.setStageFStatus(toRetry.isEmpty() ? "COMPLETED" : "RUNNING");
         importJobRepository.save(job);
 
-        for (CodeAnalysis analysis : toRetry) {
-            aiAnalysisService.processAnalysisAsync(analysis.getId(), user.getPreferredAiModel(), job.getId());
-        }
+        enqueueAnalysesForRetry(toRetry, user.getPreferredAiModel(), job.getId());
         return toResponse(job, false, "Queued " + toRetry.size() + " pending/failed analyses for Gemini processing.");
+    }
+
+    @Transactional
+    public Map<String, Object> retryAllPendingAnalyses(User user) {
+        List<CodeAnalysis> toRetry = findRetryableAnalyses(user.getId());
+        enqueueAnalysesForRetry(toRetry, user.getPreferredAiModel(), null);
+        String msg = toRetry.isEmpty()
+                ? "No pending or failed AI analyses found."
+                : "Queued " + toRetry.size() + " pending/failed analyses for Gemini processing.";
+        return Map.of("queuedCount", toRetry.size(), "message", msg);
+    }
+
+    private List<CodeAnalysis> findRetryableAnalyses(UUID userId) {
+        List<CodeAnalysis> toRetry = new ArrayList<>();
+        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(userId, AnalysisStatus.FAILED));
+        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(userId, AnalysisStatus.PENDING));
+        toRetry.addAll(codeAnalysisRepository.findByProblemUserIdAndStatus(userId, AnalysisStatus.PROCESSING));
+        return toRetry;
+    }
+
+    private void enqueueAnalysesForRetry(List<CodeAnalysis> toRetry, String model, UUID jobId) {
+        for (CodeAnalysis analysis : toRetry) {
+            aiAnalysisService.processAnalysisAsync(analysis.getId(), model, jobId);
+        }
     }
 
     public List<String> getExistingExtractedSubmissionIds(User user) {
