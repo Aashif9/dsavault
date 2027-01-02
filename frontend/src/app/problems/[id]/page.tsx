@@ -9,6 +9,25 @@ import { ProblemDetail } from "@/lib/types";
 import { CodeViewer } from "@/components/CodeViewer";
 import { ErrorNotice } from "@/components/ErrorNotice";
 
+function formatAnalysisText(text: string | null | undefined): string {
+  if (!text) return "";
+  return text
+    .replace(/\$\$([\s\S]*?)\$\$/g, "$1")
+    .replace(/\$([^$\n]+?)\$/g, "$1");
+}
+
+function parseSteps(text: string): string[] {
+  const cleaned = formatAnalysisText(text).trim();
+  if (!cleaned) return [];
+  const rawLines = cleaned.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const steps: string[] = [];
+  for (const line of rawLines) {
+    const parts = line.split(/(?<=\S)\s+(?=\d+\.\s+)/).map((p) => p.trim()).filter(Boolean);
+    steps.push(...parts);
+  }
+  return steps;
+}
+
 export default function ProblemDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
@@ -226,7 +245,7 @@ export default function ProblemDetailPage() {
           </div>
         ) : (
           <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
-            {a?.intuition || "AI analysis has not been generated yet. Click 'Regenerate AI' above."}
+            {formatAnalysisText(a?.intuition) || "AI analysis has not been generated yet. Click 'Regenerate AI' above."}
           </p>
         )}
       </section>
@@ -246,13 +265,31 @@ export default function ProblemDetailPage() {
 
       {/* SECTION 3: STEP-BY-STEP EXPLANATION */}
       {a?.stepByStep && (
-        <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-2">
+        <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-2.5">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">3. Step-by-Step Execution</h2>
-          <p className="text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">{a.stepByStep}</p>
+          <ol className="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+            {parseSteps(a.stepByStep).map((step, idx) => {
+              const match = step.match(/^(\d+\.)\s*(.*)$/);
+              return (
+                <li key={idx} className="flex gap-2">
+                  {match ? (
+                    <>
+                      <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400 pt-0.5 shrink-0 min-w-[1.5rem]">
+                        {match[1]}
+                      </span>
+                      <span>{match[2]}</span>
+                    </>
+                  ) : (
+                    <span>{step}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
           {a.whyItWorks && (
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
               <div className="text-xs font-semibold text-slate-500 mb-1">Why This Approach Works</div>
-              <p className="text-sm text-slate-700 dark:text-slate-300">{a.whyItWorks}</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{formatAnalysisText(a.whyItWorks)}</p>
             </div>
           )}
         </section>
@@ -296,13 +333,13 @@ export default function ProblemDetailPage() {
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-1.5">
             <div className="text-xs font-semibold uppercase text-slate-500">5A. Time Complexity</div>
-            <div className="text-lg font-mono font-semibold text-blue-600 dark:text-blue-400">{a.timeComplexity || "—"}</div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{a.timeComplexityExplanation}</p>
+            <div className="text-lg font-mono font-semibold text-blue-600 dark:text-blue-400">{formatAnalysisText(a.timeComplexity) || "—"}</div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{formatAnalysisText(a.timeComplexityExplanation)}</p>
           </div>
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-1.5">
             <div className="text-xs font-semibold uppercase text-slate-500">5B. Space Complexity</div>
-            <div className="text-lg font-mono font-semibold text-emerald-600 dark:text-emerald-400">{a.spaceComplexity || "—"}</div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{a.spaceComplexityExplanation}</p>
+            <div className="text-lg font-mono font-semibold text-emerald-600 dark:text-emerald-400">{formatAnalysisText(a.spaceComplexity) || "—"}</div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">{formatAnalysisText(a.spaceComplexityExplanation)}</p>
           </div>
         </section>
       )}
@@ -312,16 +349,41 @@ export default function ProblemDetailPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">6. Edge Cases</h2>
-            <p className="text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{a.edgeCases || "—"}</p>
+            <p className="text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{formatAnalysisText(a.edgeCases) || "—"}</p>
           </section>
           <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">7. Common Mistakes & Improvements</h2>
-            <p className="text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{a.commonMistakes || "—"}</p>
-            {a.optimizedApproach && (
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                <strong>Optimization Note:</strong> {a.optimizedApproach}
-              </div>
-            )}
+            <p className="text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{formatAnalysisText(a.commonMistakes) || "—"}</p>
+            {(a.isOptimal !== undefined && a.isOptimal !== null || a.optimizedApproach) && (() => {
+              const isOptimalSolution =
+                a.isOptimal === true ||
+                (a.isOptimal == null &&
+                  /^(this (code|solution|approach) is )?(already )?optimal\.?$/i.test((a.optimizedApproach || "").trim()));
+
+              if (isOptimalSolution) {
+                return (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Optimization:</span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      Optimal
+                    </span>
+                  </div>
+                );
+              }
+
+              if (!a.optimizedApproach) return null;
+
+              return (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    Optimal Approach
+                  </div>
+                  <p className="text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">
+                    {formatAnalysisText(a.optimizedApproach)}
+                  </p>
+                </div>
+              );
+            })()}
           </section>
         </div>
       )}

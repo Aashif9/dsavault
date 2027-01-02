@@ -439,7 +439,7 @@ public class ProblemService {
                 a.getId(), a.getSubmission().getId(), a.getStatus().name(), a.getAiModel(), a.getAnalysisVersion(),
                 a.getProblemUnderstanding(), a.getDetectedApproach(), a.getSecondaryTechnique(),
                 a.getDataStructuresUsed(), a.getDsaPattern(), a.getIntuition(), a.getStepByStep(),
-                a.getWhyItWorks(), a.getBruteForce(), a.getOptimizedApproach(), a.getTimeComplexity(),
+                a.getWhyItWorks(), a.getBruteForce(), a.getIsOptimal(), a.getOptimizedApproach(), a.getTimeComplexity(),
                 a.getTimeComplexityExplanation(), a.getSpaceComplexity(), a.getSpaceComplexityExplanation(),
                 a.getEdgeCases(), a.getCodeWalkthrough(), a.getCommonMistakes(), a.getRevisionSummary(),
                 a.getRelatedPatterns(), a.getInputTokens(), a.getOutputTokens(), a.getTotalTokens(),

@@ -248,6 +248,7 @@ public class AiAnalysisService {
         a.setStepByStep(r.stepByStep());
         a.setWhyItWorks(r.whyItWorks());
         a.setBruteForce(r.bruteForce());
+        a.setIsOptimal(r.isOptimal());
         a.setOptimizedApproach(r.optimizedApproach());
         a.setTimeComplexity(r.timeComplexity());
         a.setTimeComplexityExplanation(r.timeComplexityExplanation());
@@ -307,6 +308,7 @@ public class AiAnalysisService {
         copy.setStepByStep(cached.getStepByStep());
         copy.setWhyItWorks(cached.getWhyItWorks());
         copy.setBruteForce(cached.getBruteForce());
+        copy.setIsOptimal(cached.getIsOptimal());
         copy.setOptimizedApproach(cached.getOptimizedApproach());
         copy.setTimeComplexity(cached.getTimeComplexity());
         copy.setTimeComplexityExplanation(cached.getTimeComplexityExplanation());

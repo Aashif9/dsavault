@@ -385,6 +385,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                     node.path("stepByStep").asText(""),
                     node.path("whyItWorks").asText(""),
                     node.path("bruteForce").asText(""),
+                    node.hasNonNull("isOptimal") ? node.get("isOptimal").asBoolean() : null,
                     node.path("optimizedApproach").asText(""),
                     node.path("timeComplexity").asText("Unknown"),
                     node.path("timeComplexityExplanation").asText(""),
@@ -414,6 +415,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                 3. Validate time and space complexity against the actual loops, recursion depth, and data structures in the code.
                 4. If the code is incomplete, truncated, or ambiguous, set "incompleteOrAmbiguous": true.
                 5. Keep explanations concise, technical, and interview-ready.
+                6. Write plain text only — do NOT use LaTeX or Markdown math delimiters like $...$ or $$...$$ (write O(N), k <= 1, (Y) directly without $ signs).
 
                 Problem: %s (Slug: %s, Difficulty: %s)
                 Language: %s
@@ -432,10 +434,11 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                   "dataStructuresUsed": "Comma-separated data structures actually used in code",
                   "dsaPattern": "Canonical DSA pattern (e.g., Sliding Window, Prefix Sum, Two Pointers, Binary Search, Monotonic Stack, DFS, BFS, Dynamic Programming, Backtracking, Union Find, Topological Sorting, Heaps, Hashing, Greedy, Tries, Intervals, Matrix, Bit Manipulation)",
                   "intuition": "Clear explanation of how the implemented approach works",
-                  "stepByStep": "Numbered step-by-step execution stages of this code",
+                  "stepByStep": "Numbered step-by-step execution stages of this code, each step on its own line separated by \\n (e.g. 1. ...\\n2. ...)",
                   "whyItWorks": "Reasoning/invariant behind why this algorithm is correct",
                   "bruteForce": "Straightforward brute force alternative and its complexity",
-                  "optimizedApproach": "Whether this code is already optimal or how it can be improved",
+                  "isOptimal": true,
+                  "optimizedApproach": "If isOptimal is true, write ONLY \"Optimal\". If isOptimal is false, give a clear, well-structured explanation of the optimal approach: (1) why the current code is suboptimal, (2) the optimal algorithm/technique and key intuition, and (3) step-by-step how it works with its optimal time and space complexity.",
                   "timeComplexity": "Big-O time complexity e.g. O(N log N)",
                   "timeComplexityExplanation": "Justification based on actual loops/recursion",
                   "spaceComplexity": "Big-O auxiliary space complexity e.g. O(N)",

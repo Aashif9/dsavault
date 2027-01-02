@@ -59,7 +59,8 @@ class GeminiAnalysisProviderTest {
                   "stepByStep": "1. Iterate",
                   "whyItWorks": "Lookup is O(1)",
                   "bruteForce": "O(N^2)",
-                  "optimizedApproach": "Already optimal",
+                  "isOptimal": true,
+                  "optimizedApproach": "Optimal",
                   "timeComplexity": "O(N)",
                   "timeComplexityExplanation": "Single pass",
                   "spaceComplexity": "O(N)",
@@ -117,6 +118,7 @@ class GeminiAnalysisProviderTest {
 
         server.verify();
         assertThat(result.detectedApproach()).isEqualTo("Hash Map");
+        assertThat(result.isOptimal()).isTrue();
         assertThat(result.inputTokens()).isEqualTo(315);
         assertThat(result.outputTokens()).isEqualTo(198);
         assertThat(result.totalTokens()).isEqualTo(513);

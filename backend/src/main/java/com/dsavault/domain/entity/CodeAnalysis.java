@@ -61,6 +61,9 @@ public class CodeAnalysis {
     @Column(name = "optimized_approach", columnDefinition = "TEXT")
     private String optimizedApproach;
 
+    @Column(name = "is_optimal")
+    private Boolean isOptimal;
+
     @Column(name = "time_complexity", length = 120)
     private String timeComplexity;
 
@@ -153,6 +156,8 @@ public class CodeAnalysis {
     public void setBruteForce(String bruteForce) { this.bruteForce = bruteForce; }
     public String getOptimizedApproach() { return optimizedApproach; }
     public void setOptimizedApproach(String optimizedApproach) { this.optimizedApproach = optimizedApproach; }
+    public Boolean getIsOptimal() { return isOptimal; }
+    public void setIsOptimal(Boolean isOptimal) { this.isOptimal = isOptimal; }
     public String getTimeComplexity() { return timeComplexity; }
     public void setTimeComplexity(String timeComplexity) { this.timeComplexity = timeComplexity; }
     public String getTimeComplexityExplanation() { return timeComplexityExplanation; }

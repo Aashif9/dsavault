@@ -45,7 +45,8 @@ public class LocalSchemaMigration {
                 "UPDATE users SET preferred_ai_model = 'gemini-3.8-flash' WHERE preferred_ai_model IN ('gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash')",
                 "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS input_tokens INT",
                 "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS output_tokens INT",
-                "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS total_tokens INT"
+                "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS total_tokens INT",
+                "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS is_optimal BOOLEAN"
         );
         for (String sql : statements) {
             try {

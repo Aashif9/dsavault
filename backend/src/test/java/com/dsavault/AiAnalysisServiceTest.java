@@ -72,7 +72,7 @@ class AiAnalysisServiceTest {
         when(aiProvider.analyze(any(), any(), anyString())).thenReturn(new StructuredAnalysisResult(
                 false, "Count subarrays summing to k", "Prefix Sum + HashMap", "Frequency Map",
                 "HashMap, int[]", "Prefix Sum", "Track running sum", "1. Accumulate sum", "Prefix difference equals k",
-                "O(N^2) nested loops", "Already optimal O(N)", "O(N)", "Single pass", "O(N)", "Map size",
+                "O(N^2) nested loops", true, "Optimal", "O(N)", "Single pass", "O(N)", "Map size",
                 "k=0, negative numbers", "Loop over nums", "Forgetting map.put(0, 1)", "Prefix sum + map",
                 "Continuous Subarray Sum", List.of("Prefix Sum", "Hashing"),
                 412, 285, 697
@@ -83,6 +83,7 @@ class AiAnalysisServiceTest {
 
         assertThat(completed.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
         assertThat(completed.getDsaPattern()).isEqualTo("Prefix Sum");
+        assertThat(completed.getIsOptimal()).isTrue();
         assertThat(completed.getTimeComplexity()).isEqualTo("O(N)");
         assertThat(completed.getInputTokens()).isEqualTo(412);
         assertThat(completed.getOutputTokens()).isEqualTo(285);
@@ -159,7 +160,7 @@ class AiAnalysisServiceTest {
         doReturn(new StructuredAnalysisResult(
                 false, "Find two indices summing to target", "Hash Map", "",
                 "HashMap", "Hashing", "Store complements", "1. Loop", "O(1) lookup",
-                "O(N^2)", "Optimal", "O(N)", "Single pass", "O(N)", "Map size",
+                "O(N^2)", true, "Optimal", "O(N)", "Single pass", "O(N)", "Map size",
                 "Negatives", "Loop", "Same index", "Complement map", "3Sum",
                 List.of("Hashing"), 210, 140, 350
         )).when(aiProvider).analyze(any(), any(), anyString());

@@ -70,6 +70,7 @@ export interface CodeAnalysis {
   stepByStep: string | null;
   whyItWorks: string | null;
   bruteForce: string | null;
+  isOptimal?: boolean | null;
   optimizedApproach: string | null;
   timeComplexity: string | null;
   timeComplexityExplanation: string | null;

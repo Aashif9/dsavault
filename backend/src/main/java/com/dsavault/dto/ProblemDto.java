@@ -39,6 +39,7 @@ public class ProblemDto {
             String stepByStep,
             String whyItWorks,
             String bruteForce,
+            Boolean isOptimal,
             String optimizedApproach,
             String timeComplexity,
             String timeComplexityExplanation,
