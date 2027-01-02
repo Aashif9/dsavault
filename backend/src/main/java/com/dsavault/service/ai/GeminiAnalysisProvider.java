@@ -438,7 +438,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                   "whyItWorks": "Reasoning/invariant behind why this algorithm is correct",
                   "bruteForce": "Straightforward brute force alternative and its complexity",
                   "isOptimal": true,
-                  "optimizedApproach": "If isOptimal is true, write ONLY \"Optimal\". If isOptimal is false, give a clear, well-structured explanation of the optimal approach: (1) why the current code is suboptimal, (2) the optimal algorithm/technique and key intuition, and (3) step-by-step how it works with its optimal time and space complexity.",
+                  "optimizedApproach": "If isOptimal is true, write ONLY \"Optimal\". If isOptimal is false, give a clear explanation separated by \\n on new lines:\n(1) Why current code is suboptimal: ...\n(2) Optimal technique & intuition: ...\n(3) How it works & optimal time/space complexity: ...",
                   "timeComplexity": "Big-O time complexity e.g. O(N log N)",
                   "timeComplexityExplanation": "Justification based on actual loops/recursion",
                   "spaceComplexity": "Big-O auxiliary space complexity e.g. O(N)",

@@ -22,7 +22,7 @@ function parseSteps(text: string): string[] {
   const rawLines = cleaned.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const steps: string[] = [];
   for (const line of rawLines) {
-    const parts = line.split(/(?<=\S)\s+(?=\d+\.\s+)/).map((p) => p.trim()).filter(Boolean);
+    const parts = line.split(/(?<=\S)\s+(?=(?:\(\d+\)|\d+\.)\s+)/).map((p) => p.trim()).filter(Boolean);
     steps.push(...parts);
   }
   return steps;
@@ -374,13 +374,37 @@ export default function ProblemDetailPage() {
               if (!a.optimizedApproach) return null;
 
               return (
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                     Optimal Approach
                   </div>
-                  <p className="text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">
-                    {formatAnalysisText(a.optimizedApproach)}
-                  </p>
+                  <div className="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                    {parseSteps(a.optimizedApproach).map((item, idx) => {
+                      const numMatch = item.match(/^(\(\d+\)|\d+\.)\s*(.*)$/);
+                      const marker = numMatch ? numMatch[1] : null;
+                      const body = numMatch ? numMatch[2] : item;
+                      const labelMatch = body.match(/^([^:]{3,60}:)\s*(.*)$/);
+                      return (
+                        <div key={idx} className="flex gap-2">
+                          {marker && (
+                            <span className="font-mono text-xs font-semibold text-amber-600 dark:text-amber-400 pt-0.5 shrink-0 min-w-[1.75rem]">
+                              {marker}
+                            </span>
+                          )}
+                          <span>
+                            {labelMatch ? (
+                              <>
+                                <strong className="font-semibold text-slate-900 dark:text-slate-100">{labelMatch[1]}</strong>{" "}
+                                {labelMatch[2]}
+                              </>
+                            ) : (
+                              body
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}
