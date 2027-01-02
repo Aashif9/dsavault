@@ -26,6 +26,7 @@ export default function ImportPage() {
   const [vaultToken, setVaultToken] = useState("");
   const [copiedBm, setCopiedBm] = useState(false);
   const bookmarkletRef = useRef<HTMLAnchorElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     getOrCreateVaultToken().then(setVaultToken).catch(() => { });
@@ -119,10 +120,19 @@ export default function ImportPage() {
               />
             ) : (
               <video
+                ref={videoRef}
                 src={videoUrl}
-                controls
+                autoPlay
+                loop
+                muted
                 playsInline
-                preload="metadata"
+                preload="auto"
+                onLoadedMetadata={(e) => {
+                  e.currentTarget.playbackRate = 1.5;
+                }}
+                onPlay={(e) => {
+                  e.currentTarget.playbackRate = 1.5;
+                }}
                 className="w-full h-full object-contain bg-black"
               />
             )
