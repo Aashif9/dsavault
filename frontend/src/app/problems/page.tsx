@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Search, FileDown, ChevronLeft, ChevronRight, Bookmark } from "lucide-react";
 import { apiFetch, downloadPdf } from "@/lib/api";
 import { PageResponse, ProblemSummary, TopicMeta } from "@/lib/types";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { TableRowsSkeleton } from "@/components/LoadingSkeleton";
 
-export default function AllProblemsPage() {
+function AllProblemsContent() {
+  const searchParams = useSearchParams();
+  const topicParam = searchParams.get("topic") || "";
   const [data, setData] = useState<PageResponse<ProblemSummary> | null>(null);
   const [topics, setTopics] = useState<TopicMeta[]>([]);
   const [search, setSearch] = useState("");
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(topicParam);
   const [difficulty, setDifficulty] = useState("");
   const [approach, setApproach] = useState("");
   const [analysisStatus, setAnalysisStatus] = useState("");
@@ -22,6 +25,11 @@ export default function AllProblemsPage() {
   const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTopic(topicParam);
+    setPage(0);
+  }, [topicParam]);
 
   useEffect(() => {
     apiFetch<TopicMeta[]>("/api/v1/topics").then(setTopics).catch(() => {});
@@ -314,5 +322,13 @@ export default function AllProblemsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AllProblemsPage() {
+  return (
+    <Suspense fallback={<div className="space-y-6"><TableRowsSkeleton /></div>}>
+      <AllProblemsContent />
+    </Suspense>
   );
 }
