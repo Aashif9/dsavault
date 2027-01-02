@@ -5,10 +5,12 @@ import Link from "next/link";
 import { GitBranch, FileDown } from "lucide-react";
 import { apiFetch, downloadPdf } from "@/lib/api";
 import { ApproachGroup } from "@/lib/types";
+import { CardsSkeleton } from "@/components/LoadingSkeleton";
 
 export default function ApproachesPage() {
   const [groups, setGroups] = useState<ApproachGroup[]>([]);
   const [selected, setSelected] = useState<ApproachGroup | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     apiFetch<ApproachGroup[]>("/api/v1/approaches")
@@ -16,7 +18,8 @@ export default function ApproachesPage() {
         setGroups(res);
         if (res.length > 0) setSelected(res[0]);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -28,7 +31,9 @@ export default function ApproachesPage() {
         </p>
       </div>
 
-      {groups.length === 0 ? (
+      {loading ? (
+        <CardsSkeleton count={6} />
+      ) : groups.length === 0 ? (
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
           No analyzed patterns yet. Import your submissions and run AI analysis to group problems by approach.
         </div>

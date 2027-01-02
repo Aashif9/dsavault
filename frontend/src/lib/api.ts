@@ -205,3 +205,9 @@ export async function retryPendingAiAnalyses(): Promise<{ queuedCount: number; m
     throw err;
   }
 }
+
+export async function stopPendingAiAnalyses(): Promise<{ stoppedCount: number; message: string }> {
+  return apiFetch<{ stoppedCount: number; message: string }>("/api/v1/import/stop-pending-ai", {
+    method: "POST",
+  });
+}

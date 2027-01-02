@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, Bookmark, AlertTriangle, Sparkles, Save, FileDown, RefreshCw } from "lucide-react";
-import { apiFetch, downloadPdf } from "@/lib/api";
+import { ExternalLink, Bookmark, AlertTriangle, Sparkles, Save, FileDown, RefreshCw, Square } from "lucide-react";
+import { apiFetch, downloadPdf, stopPendingAiAnalyses } from "@/lib/api";
 import { ProblemDetail } from "@/lib/types";
 import { CodeViewer } from "@/components/CodeViewer";
+import { ErrorNotice } from "@/components/ErrorNotice";
 
 export default function ProblemDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -14,6 +15,7 @@ export default function ProblemDetailPage() {
   const [notes, setNotes] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
   const [selectedSubId, setSelectedSubId] = useState<string | null>(null);
   const [editingIntuition, setEditingIntuition] = useState(false);
   const [intuitionDraft, setIntuitionDraft] = useState("");
@@ -58,13 +60,28 @@ export default function ProblemDetailPage() {
   };
 
   const handleRegenerate = async () => {
+    analyzeAbortRef.current?.abort();
+    const controller = new AbortController();
+    analyzeAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 75000);
     setAnalyzing(true);
     try {
-      await apiFetch(`/api/v1/problems/${id}/analyze?force=true`, { method: "POST" });
+      await apiFetch(`/api/v1/problems/${id}/analyze?force=true`, {
+        method: "POST",
+        signal: controller.signal,
+      });
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "AI analysis failed");
+      if (e instanceof Error && e.name === "AbortError") {
+        await load().catch(() => {});
+      } else {
+        alert(e instanceof Error ? e.message : "AI analysis failed");
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (analyzeAbortRef.current === controller) {
+        analyzeAbortRef.current = null;
+      }
       setAnalyzing(false);
     }
   };
@@ -150,6 +167,20 @@ export default function ProblemDetailPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? "animate-spin" : ""}`} />
             {analyzing ? "Analyzing..." : "Regenerate AI"}
           </button>
+          {(analyzing || a?.status === "PROCESSING" || a?.status === "PENDING") && (
+            <button
+              onClick={async () => {
+                analyzeAbortRef.current?.abort();
+                await stopPendingAiAnalyses().catch(() => {});
+                setAnalyzing(false);
+                await load();
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md border border-red-300 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+            >
+              <Square className="w-3.5 h-3.5" />
+              Stop AI
+            </button>
+          )}
           <button
             onClick={() => downloadPdf({ mode: "SELECTED_PROBLEMS", problemIds: [problem.id] })}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
@@ -159,6 +190,14 @@ export default function ProblemDetailPage() {
           </button>
         </div>
       </div>
+
+      {a?.status === "FAILED" && (
+        <ErrorNotice
+          message={a.errorMessage}
+          onRetry={handleRegenerate}
+          retryLabel="Retry AI"
+        />
+      )}
 
       {/* SECTION 1: INTUITION */}
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 space-y-3">

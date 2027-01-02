@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DashboardData } from "@/lib/types";
+import { AnalyticsSkeleton } from "@/components/LoadingSkeleton";
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -12,7 +13,7 @@ export default function AnalyticsPage() {
   }, []);
 
   if (!data) {
-    return <div className="text-sm text-slate-500">Loading analytics...</div>;
+    return <AnalyticsSkeleton />;
   }
 
   return (

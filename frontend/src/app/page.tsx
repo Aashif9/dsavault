@@ -6,6 +6,8 @@ import { DownloadCloud, ArrowRight, RotateCcw, Sparkles, CheckCircle2, Clock, Re
 import { apiFetch, retryPendingAiAnalyses } from "@/lib/api";
 import { DashboardData } from "@/lib/types";
 import { LatestSubmissionCard } from "@/components/LatestSubmissionCard";
+import { DashboardSkeleton } from "@/components/LoadingSkeleton";
+import { ErrorNotice } from "@/components/ErrorNotice";
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -35,14 +37,19 @@ export default function DashboardPage() {
   };
 
   if (loading) {
-    return <div className="text-sm text-slate-500">Loading dashboard metrics...</div>;
+    return <DashboardSkeleton />;
   }
 
   if (error || !data) {
     return (
-      <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-500">
-        {error || "Unable to load dashboard"}
-      </div>
+      <ErrorNotice
+        message={error || "Unable to load dashboard"}
+        onRetry={() => {
+          setError(null);
+          setLoading(true);
+          loadDashboard().finally(() => setLoading(false));
+        }}
+      />
     );
   }
 

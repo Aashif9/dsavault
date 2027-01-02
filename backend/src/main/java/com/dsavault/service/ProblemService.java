@@ -272,6 +272,7 @@ public class ProblemService {
                 ? subs.stream().filter(s -> s.getId().equals(p.getPrimarySubmissionId())).findFirst().orElse(subs.get(0))
                 : subs.get(0);
 
+        aiAnalysisService.clearCancellation(user.getId());
         CodeAnalysis analysis = aiAnalysisService.enqueueSubmissionAnalysis(target, force);
         if (analysis.getStatus() == AnalysisStatus.PENDING) {
             analysis = aiAnalysisService.processAnalysisSync(analysis.getId(), user.getPreferredAiModel(), null);

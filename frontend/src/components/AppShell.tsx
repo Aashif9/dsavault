@@ -20,6 +20,8 @@ import {
   Code2,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { AuthGateSplash } from "./LoadingSkeleton";
+import { ErrorNotice } from "./ErrorNotice";
 import { apiFetch, clearToken } from "@/lib/api";
 
 const NAV_ITEMS = [
@@ -50,28 +52,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [authState, setAuthState] = useState<"checking" | "ready" | "error">("checking");
+  const [connError, setConnError] = useState<string | null>(null);
 
   const isAuthPage = AUTH_PATHS.some((p) => pathname.startsWith(p));
 
-  useEffect(() => {
-    if (isAuthPage) return;
-    apiFetch<{ authEnabled: boolean }>("/api/v1/auth/mode")
-      .then(async (r) => {
-        setAuthEnabled(r.authEnabled);
-        if (r.authEnabled) {
-          try {
-            const me = await apiFetch<CurrentUser>("/api/v1/me");
-            setCurrentUser(me);
-          } catch {
-            // apiFetch redirects to /login on 401
-          }
+  const verifySession = React.useCallback(async () => {
+    if (isAuthPage) {
+      setAuthState("ready");
+      return;
+    }
+    setAuthState("checking");
+    setConnError(null);
+    try {
+      const r = await apiFetch<{ authEnabled: boolean }>("/api/v1/auth/mode");
+      setAuthEnabled(r.authEnabled);
+      if (r.authEnabled) {
+        try {
+          const me = await apiFetch<CurrentUser>("/api/v1/me");
+          setCurrentUser(me);
+          setAuthState("ready");
+        } catch {
+          router.replace("/login");
         }
-      })
-      .catch(() => {});
-  }, [isAuthPage, pathname]);
+      } else {
+        setAuthState("ready");
+      }
+    } catch (e) {
+      setConnError(e instanceof Error ? e.message : "Unable to reach DSA Vault server");
+      setAuthState("error");
+    }
+  }, [isAuthPage, router]);
+
+  useEffect(() => {
+    verifySession();
+  }, [verifySession]);
 
   if (isAuthPage) {
     return <>{children}</>;
+  }
+
+  if (authState === "checking") {
+    return <AuthGateSplash />;
+  }
+
+  if (authState === "error") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
+        <div className="w-full max-w-md">
+          <ErrorNotice message={connError} onRetry={verifySession} retryLabel="Retry Connection" />
+        </div>
+      </div>
+    );
   }
 
   const handleLogout = async () => {

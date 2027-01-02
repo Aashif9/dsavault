@@ -2,6 +2,7 @@ package com.dsavault.service.ai;
 
 import com.dsavault.domain.entity.*;
 import com.dsavault.domain.enums.AnalysisStatus;
+import com.dsavault.domain.enums.ImportJobStatus;
 import com.dsavault.domain.enums.TopicSource;
 import com.dsavault.repository.*;
 import com.dsavault.service.ai.AiAnalysisProvider.StructuredAnalysisResult;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +35,8 @@ public class AiAnalysisService {
     private final String defaultModel;
     private final String configuredEnvModel;
     private final Set<UUID> inFlightAnalyses = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> cancelledUsers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<Thread>> activeThreadsByUser = new ConcurrentHashMap<>();
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiAnalysisService(
@@ -42,7 +46,7 @@ public class AiAnalysisService {
             TopicRepository topicRepository,
             ProblemTopicRepository problemTopicRepository,
             ImportJobRepository importJobRepository,
-            @Value("${app.gemini.default-model:gemini-3.8-flash}") String defaultModel,
+            @Value("${app.gemini.default-model:gemini-3.5-flash-lite}") String defaultModel,
             @Value("${GEMINI_MODEL:}") String configuredEnvModel) {
         this.aiProvider = aiProvider;
         this.codeAnalysisRepository = codeAnalysisRepository;
@@ -91,9 +95,76 @@ public class AiAnalysisService {
         return codeAnalysisRepository.save(analysis);
     }
 
+    public void clearCancellation(UUID userId) {
+        if (userId != null) {
+            cancelledUsers.remove(userId);
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> stopQueuedAnalyses(UUID userId) {
+        cancelledUsers.add(userId);
+
+        Set<Thread> threads = activeThreadsByUser.get(userId);
+        if (threads != null) {
+            for (Thread t : threads) {
+                t.interrupt();
+            }
+        }
+
+        List<CodeAnalysis> pending = codeAnalysisRepository.findByProblemUserIdAndStatus(userId, AnalysisStatus.PENDING);
+        List<CodeAnalysis> processing = codeAnalysisRepository.findByProblemUserIdAndStatus(userId, AnalysisStatus.PROCESSING);
+        int stopped = 0;
+        for (CodeAnalysis ca : pending) {
+            ca.setStatus(AnalysisStatus.FAILED);
+            ca.setErrorMessage("Stopped by user");
+            codeAnalysisRepository.save(ca);
+            stopped++;
+        }
+        for (CodeAnalysis ca : processing) {
+            ca.setStatus(AnalysisStatus.FAILED);
+            ca.setErrorMessage("Stopped by user");
+            codeAnalysisRepository.save(ca);
+            stopped++;
+        }
+
+        for (ImportJob job : importJobRepository.findByUserIdOrderByStartedAtDesc(userId)) {
+            if ("RUNNING".equalsIgnoreCase(job.getStageFStatus())) {
+                job.setStageFStatus("CANCELLED");
+                if (job.getStatus() == ImportJobStatus.RUNNING) {
+                    job.setStatus(ImportJobStatus.PARTIAL);
+                    job.setCompletedAt(Instant.now());
+                }
+                importJobRepository.save(job);
+            }
+        }
+
+        return Map.of(
+                "stoppedCount", stopped,
+                "message", stopped > 0
+                        ? "Stopped " + stopped + " queued/running AI analyses."
+                        : "AI queue stopped."
+        );
+    }
+
     @Async("aiAnalysisExecutor")
     @Transactional
     public void processAnalysisAsync(UUID analysisId, String modelOverride, UUID importJobId) {
+        CodeAnalysis analysis = codeAnalysisRepository.findById(analysisId).orElse(null);
+        if (analysis == null) return;
+        Submission submission = submissionRepository.findByIdWithProblemAndUser(analysis.getSubmission().getId()).orElse(null);
+        UUID userId = (submission != null && submission.getUser() != null) ? submission.getUser().getId() : null;
+        if (userId != null && cancelledUsers.contains(userId)) {
+            if (analysis.getStatus() == AnalysisStatus.PENDING || analysis.getStatus() == AnalysisStatus.PROCESSING) {
+                analysis.setStatus(AnalysisStatus.FAILED);
+                analysis.setErrorMessage("Stopped by user");
+                codeAnalysisRepository.save(analysis);
+            }
+            return;
+        }
+        if (analysis.getStatus() == AnalysisStatus.FAILED) {
+            return;
+        }
         processAnalysisSync(analysisId, modelOverride, importJobId);
     }
 
@@ -121,13 +192,24 @@ public class AiAnalysisService {
             return codeAnalysisRepository.save(analysis);
         }
 
-        String model = !configuredEnvModel.isEmpty()
-                ? configuredEnvModel
-                : ((modelOverride != null && !modelOverride.isBlank()) ? modelOverride.trim() : defaultModel);
+        UUID userId = submission.getUser() != null ? submission.getUser().getId() : null;
+        if (userId != null && cancelledUsers.contains(userId)) {
+            analysis.setStatus(AnalysisStatus.FAILED);
+            analysis.setErrorMessage("Stopped by user");
+            return codeAnalysisRepository.save(analysis);
+        }
+
+        String model = (modelOverride != null && !modelOverride.isBlank())
+                ? modelOverride.trim()
+                : (!configuredEnvModel.isEmpty() ? configuredEnvModel : defaultModel);
         analysis.setStatus(AnalysisStatus.PROCESSING);
         analysis.setAiModel(model);
         codeAnalysisRepository.save(analysis);
 
+        Thread currentThread = Thread.currentThread();
+        if (userId != null) {
+            activeThreadsByUser.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(currentThread);
+        }
         try {
             StructuredAnalysisResult result = aiProvider.analyze(submission.getProblem(), submission, model);
             applyResult(analysis, result);
@@ -146,6 +228,13 @@ public class AiAnalysisService {
             CodeAnalysis saved = codeAnalysisRepository.save(analysis);
             updateImportJobCounters(importJobId, false);
             return saved;
+        } finally {
+            if (userId != null) {
+                Set<Thread> set = activeThreadsByUser.get(userId);
+                if (set != null) {
+                    set.remove(currentThread);
+                }
+            }
         }
     }
 

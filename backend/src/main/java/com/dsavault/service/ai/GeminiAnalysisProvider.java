@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
             ObjectMapper objectMapper,
             @Value("${app.gemini.api-key:}") String apiKey,
             @Value("${app.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
-            @Value("${app.gemini.default-model:gemini-3.8-flash}") String defaultModel,
+            @Value("${app.gemini.default-model:gemini-3.5-flash-lite}") String defaultModel,
             @Value("${app.gemini.requests-per-minute:15}") int rpm,
             @Value("${app.gemini.max-retries:3}") int maxRetries) {
         this(objectMapper, defaultRestClientBuilder(), apiKey, baseUrl, defaultModel, rpm, maxRetries);
@@ -63,13 +64,14 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
         this.minIntervalMs = rpm > 0 ? Math.max(200L, 60_000L / rpm) : 1000L;
         this.restClient = restClientBuilder
                 .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
                 .build();
     }
 
     private static RestClient.Builder defaultRestClientBuilder() {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(10_000);
-        requestFactory.setReadTimeout(60_000);
+        requestFactory.setConnectTimeout(8_000);
+        requestFactory.setReadTimeout(25_000);
         return RestClient.builder().requestFactory(requestFactory);
     }
 
@@ -87,6 +89,22 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
         }
 
         String chosenModel = (model != null && !model.isBlank()) ? model : defaultModel;
+        try {
+            return invokeGeminiWithRetries(problem, submission, effectiveKey, chosenModel);
+        } catch (ApiException e) {
+            if (!"gemini-3.5-flash-lite".equals(chosenModel)
+                    && (e.getStatus() == HttpStatus.TOO_MANY_REQUESTS || e.getStatus() == HttpStatus.BAD_GATEWAY)
+                    && (e.getMessage() != null && (e.getMessage().contains("429") || e.getMessage().contains("503")))) {
+                log.warn("Model {} hit {} limit/demand; falling back to gemini-3.5-flash-lite for {}",
+                        chosenModel, e.getStatus().value(), problem.getTitleSlug());
+                return invokeGeminiWithRetries(problem, submission, effectiveKey, "gemini-3.5-flash-lite");
+            }
+            throw e;
+        }
+    }
+
+    private StructuredAnalysisResult invokeGeminiWithRetries(
+            Problem problem, Submission submission, String effectiveKey, String chosenModel) {
         String prompt = buildPrompt(problem, submission);
 
         Map<String, Object> body = Map.of(
@@ -105,44 +123,123 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
             throttle();
             try {
-                JsonNode response = restClient.post()
+                RawHttpResponse httpRes = restClient.post()
                         .uri(url)
                         .body(body)
-                        .retrieve()
-                        .body(JsonNode.class);
+                        .exchange((req, res) -> new RawHttpResponse(
+                                res.getStatusCode().value(),
+                                res.getHeaders(),
+                                res.getHeaders().getContentType(),
+                                res.getBody().readAllBytes()
+                        ));
+
+                int status = httpRes.statusCode();
+                String ctStr = httpRes.contentType() != null ? httpRes.contentType().toString() : "unknown";
+                String bodyPreview = safeBodyPreview(httpRes.body(), effectiveKey, 400);
+
+                if (status < 200 || status >= 300) {
+                    if (status == 429) {
+                        log.warn("Gemini rate limited (429, Content-Type={}) on attempt {}/{} for {}: {}",
+                                ctStr, attempt, maxRetries, problem.getTitleSlug(), bodyPreview);
+                        if (bodyPreview.contains("limit: 0")) {
+                            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                                    "Gemini quota limit is 0 for model " + chosenModel + " (HTTP 429): " + bodyPreview);
+                        }
+                        lastError = new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                                "Gemini rate limited (429, Content-Type=" + ctStr + "): " + bodyPreview);
+                        sleepBeforeRetry(attempt, httpRes.headers());
+                        continue;
+                    }
+                    if (status >= 500) {
+                        log.warn("Gemini transient HTTP {} (Content-Type={}) on attempt {}/{} for {}: {}",
+                                status, ctStr, attempt, maxRetries, problem.getTitleSlug(), bodyPreview);
+                        lastError = new ApiException(HttpStatus.BAD_GATEWAY,
+                                "Gemini API error (" + status + ", Content-Type=" + ctStr + "): " + bodyPreview);
+                        sleepBeforeRetry(attempt, httpRes.headers());
+                        continue;
+                    }
+                    log.warn("Gemini non-retryable HTTP {} (Content-Type={}) for {}: {}",
+                            status, ctStr, problem.getTitleSlug(), bodyPreview);
+                    throw new ApiException(HttpStatus.BAD_GATEWAY,
+                            "Gemini API error (" + status + ", Content-Type=" + ctStr + "): " + bodyPreview);
+                }
+
+                if (httpRes.body() == null || httpRes.body().length == 0) {
+                    throw new ApiException(HttpStatus.BAD_GATEWAY,
+                            "Empty response from Gemini API (HTTP " + status + ", Content-Type=" + ctStr + ")");
+                }
+
+                if (httpRes.contentType() != null
+                        && MediaType.APPLICATION_OCTET_STREAM.isCompatibleWith(httpRes.contentType())
+                        && !looksLikeJson(httpRes.body())) {
+                    log.warn("Gemini returned binary application/octet-stream (HTTP {}, {} bytes) for {}: {}",
+                            status, httpRes.body().length, problem.getTitleSlug(), bodyPreview);
+                    throw new ApiException(HttpStatus.BAD_GATEWAY,
+                            "Unexpected binary response from Gemini API (HTTP " + status + ", Content-Type=" + ctStr
+                                    + ", bytes=" + httpRes.body().length + "): " + bodyPreview);
+                }
+
+                JsonNode response;
+                try {
+                    response = objectMapper.readTree(httpRes.body());
+                } catch (Exception parseEx) {
+                    log.warn("Gemini returned invalid JSON (HTTP {}, Content-Type={}) for {}: {}",
+                            status, ctStr, problem.getTitleSlug(), bodyPreview);
+                    throw new ApiException(HttpStatus.BAD_GATEWAY,
+                            "Invalid JSON from Gemini API (HTTP " + status + ", Content-Type=" + ctStr + "): " + bodyPreview);
+                }
 
                 String rawJson = extractCandidateText(response);
                 UsageMetadata usage = extractUsageMetadata(response);
                 return parseStructuredResult(rawJson, usage);
             } catch (ApiException e) {
-                if (e.getStatus() == HttpStatus.SERVICE_UNAVAILABLE || e.getStatus() == HttpStatus.UNPROCESSABLE_ENTITY) {
-                    throw e;
-                }
-                lastError = e;
-                log.warn("Gemini attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitizeError(e.getMessage(), effectiveKey));
-            } catch (HttpClientErrorException e) {
-                String sanitized = sanitizeError(e.getMessage(), effectiveKey);
-                if (e.getStatusCode().value() != 429) {
-                    log.warn("Gemini non-retryable HTTP {} for {}: {}", e.getStatusCode().value(), problem.getTitleSlug(), sanitized);
-                    throw new ApiException(HttpStatus.BAD_GATEWAY, "Gemini API error (" + e.getStatusCode().value() + "): " + sanitized);
-                }
-                lastError = e;
-                log.warn("Gemini rate limited (429) on attempt {}/{} for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
-                if (sanitized.contains("limit: 0")) {
-                    throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                            "Gemini quota limit is 0 for model " + chosenModel + ": " + sanitized);
-                }
-                sleepBeforeRetry(attempt, e.getResponseHeaders());
+                throw e;
             } catch (Exception e) {
                 lastError = e;
                 String sanitized = sanitizeError(e.getMessage(), effectiveKey);
-                log.warn("Gemini API attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
+                log.warn("Gemini API transport error on attempt {}/{} for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
                 sleepBeforeRetry(attempt, null);
             }
+        }
+        if (lastError instanceof ApiException apiEx && apiEx.getStatus() == HttpStatus.TOO_MANY_REQUESTS) {
+            throw apiEx;
         }
         String finalMessage = lastError != null ? sanitizeError(lastError.getMessage(), effectiveKey) : "unknown";
         throw new ApiException(HttpStatus.BAD_GATEWAY,
                 "Gemini API failed after " + maxRetries + " attempts: " + finalMessage);
+    }
+
+    private record RawHttpResponse(int statusCode, HttpHeaders headers, MediaType contentType, byte[] body) {}
+
+    private boolean looksLikeJson(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return false;
+        int i = 0;
+        while (i < bytes.length && Character.isWhitespace(bytes[i] & 0xFF)) {
+            i++;
+        }
+        if (i >= bytes.length) return false;
+        byte first = bytes[i];
+        if (first != '{' && first != '[') return false;
+        for (int j = 0; j < Math.min(bytes.length, 256); j++) {
+            if (bytes[j] == 0) return false;
+        }
+        return true;
+    }
+
+    private String safeBodyPreview(byte[] bytes, String key, int maxChars) {
+        if (bytes == null || bytes.length == 0) return "[no body]";
+        int len = Math.min(bytes.length, maxChars * 2);
+        String raw = new String(bytes, 0, len, StandardCharsets.UTF_8);
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), maxChars));
+        for (int i = 0; i < raw.length() && sb.length() < maxChars; i++) {
+            char ch = raw.charAt(i);
+            sb.append((ch >= 0x20 && ch != 0x7F) || ch == '\n' || ch == '\r' || ch == '\t' ? ch : '.');
+        }
+        String preview = sanitizeError(sb.toString().trim(), key);
+        if (bytes.length > maxChars) {
+            preview += "...";
+        }
+        return preview.isEmpty() ? "[binary " + bytes.length + " bytes]" : preview;
     }
 
     private void sleepBeforeRetry(int attempt, HttpHeaders headers) {
@@ -199,6 +296,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                 Thread.sleep(wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Analysis stopped by user");
             }
         }
         lastRequestEpochMs = System.currentTimeMillis();
@@ -224,6 +322,39 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
         return text;
     }
 
+    private String escapeInvalidJsonBackslashes(String input) {
+        StringBuilder sb = new StringBuilder(input.length() + 16);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c != '\\') {
+                sb.append(c);
+                continue;
+            }
+            if (i + 1 >= input.length()) {
+                sb.append("\\\\");
+                continue;
+            }
+            char next = input.charAt(i + 1);
+            boolean validEscape = next == '"' || next == '\\' || next == '/'
+                    || next == 'b' || next == 'f' || next == 'n' || next == 'r' || next == 't';
+            if (!validEscape && next == 'u' && i + 5 < input.length()) {
+                validEscape = isHex(input.charAt(i + 2)) && isHex(input.charAt(i + 3))
+                        && isHex(input.charAt(i + 4)) && isHex(input.charAt(i + 5));
+            }
+            if (validEscape) {
+                sb.append('\\').append(next);
+            } else {
+                sb.append("\\\\").append(next);
+            }
+            i++;
+        }
+        return sb.toString();
+    }
+
+    private boolean isHex(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
     private StructuredAnalysisResult parseStructuredResult(String rawJson, UsageMetadata usage) {
         try {
             String cleaned = rawJson.trim();
@@ -232,8 +363,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
             if (firstBrace >= 0 && lastBrace > firstBrace) {
                 cleaned = cleaned.substring(firstBrace, lastBrace + 1);
             }
-            // Escape stray backslashes (e.g. \c, \d, \s) that are not valid JSON escape sequences
-            cleaned = cleaned.replaceAll("\\\\(?![\"\\\\/bfnrtu])", "\\\\\\\\");
+            cleaned = escapeInvalidJsonBackslashes(cleaned);
             JsonNode node = objectMapper.readTree(cleaned);
             List<String> topics = new ArrayList<>();
             JsonNode topicsNode = node.path("suggestedTopics");

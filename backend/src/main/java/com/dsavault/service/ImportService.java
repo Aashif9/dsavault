@@ -353,6 +353,7 @@ public class ImportService {
         ImportJob job = importJobRepository.findByIdAndUserId(jobId, user.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Import job not found"));
 
+        aiAnalysisService.clearCancellation(user.getId());
         List<CodeAnalysis> toRetry = findRetryableAnalyses(user.getId());
 
         job.setAnalysesFailed(0);
@@ -365,12 +366,18 @@ public class ImportService {
 
     @Transactional
     public Map<String, Object> retryAllPendingAnalyses(User user) {
+        aiAnalysisService.clearCancellation(user.getId());
         List<CodeAnalysis> toRetry = findRetryableAnalyses(user.getId());
         enqueueAnalysesForRetry(toRetry, user.getPreferredAiModel(), null);
         String msg = toRetry.isEmpty()
                 ? "No pending or failed AI analyses found."
                 : "Queued " + toRetry.size() + " pending/failed analyses for Gemini processing.";
         return Map.of("queuedCount", toRetry.size(), "message", msg);
+    }
+
+    @Transactional
+    public Map<String, Object> stopAiAnalyses(User user) {
+        return aiAnalysisService.stopQueuedAnalyses(user.getId());
     }
 
     private List<CodeAnalysis> findRetryableAnalyses(UUID userId) {

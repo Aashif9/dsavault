@@ -82,6 +82,11 @@ public class ImportController {
         return ResponseEntity.ok(importService.retryAllPendingAnalyses(user));
     }
 
+    @PostMapping("/stop-pending-ai")
+    public ResponseEntity<Map<String, Object>> stopPendingAi(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(importService.stopAiAnalyses(user));
+    }
+
     @GetMapping("/jobs")
     public ResponseEntity<List<ImportJobResponse>> history(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(importService.getImportHistory(user));

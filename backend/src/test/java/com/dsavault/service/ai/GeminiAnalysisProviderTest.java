@@ -267,4 +267,80 @@ class GeminiAnalysisProviderTest {
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
+
+    @Test
+    void failsFastOnBinaryOctetStreamWithoutRetrying() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        byte[] binaryPayload = new byte[]{0x1F, (byte) 0x8B, 0x08, 0x00, 0x00, 0x01};
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                        .body(binaryPayload));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 3);
+
+        assertThatThrownBy(() -> provider.analyze(sampleProblem(), sampleSubmission(), MODEL))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                    assertThat(apiEx.getMessage()).contains("application/octet-stream");
+                });
+
+        server.verify();
+    }
+
+    @Test
+    void failsFastOnQuotaExhausted429LimitZero() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":{\"code\":429,\"message\":\"Quota exceeded for metric, limit: 0\"}}"));
+
+        // Expect fallback attempt to gemini-3.5-flash-lite
+        server.expect(requestTo(BASE_URL + "/models/gemini-3.5-flash-lite:generateContent?key=" + TEST_KEY))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(geminiSuccessBody(true), MediaType.APPLICATION_JSON));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 3);
+
+        StructuredAnalysisResult result = provider.analyze(sampleProblem(), sampleSubmission(), MODEL);
+
+        server.verify();
+        assertThat(result.inputTokens()).isEqualTo(315);
+        assertThat(result.outputTokens()).isEqualTo(198);
+    }
+
+    @Test
+    void parsesValidAndInvalidLatexBackslashesInCandidateJson() throws Exception {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        String candidateWithBackslashes = "{\"incompleteOrAmbiguous\":false,\"problemUnderstanding\":\"Check i \\\\leq n and \\leq k\",\"detectedApproach\":\"Simulation\",\"secondaryTechnique\":\"\",\"dataStructuresUsed\":\"int[]\",\"dsaPattern\":\"Arrays\",\"intuition\":\"Iterate k times\",\"stepByStep\":\"1. Loop\",\"whyItWorks\":\"Updates\",\"bruteForce\":\"Same\",\"optimizedApproach\":\"Optimal\",\"timeComplexity\":\"O(N*K)\",\"timeComplexityExplanation\":\"Nested loop\",\"spaceComplexity\":\"O(N)\",\"spaceComplexityExplanation\":\"Copy array\",\"edgeCases\":\"k=0\",\"codeWalkthrough\":\"Loop\",\"commonMistakes\":\"None\",\"revisionSummary\":\"Simulate\",\"relatedPatterns\":\"Arrays\",\"suggestedTopics\":[\"Arrays\"]}";
+        String body = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":"
+                + objectMapper.writeValueAsString(candidateWithBackslashes)
+                + "}]}}]}";
+
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 2);
+
+        StructuredAnalysisResult result = provider.analyze(sampleProblem(), sampleSubmission(), MODEL);
+
+        server.verify();
+        assertThat(result.detectedApproach()).isEqualTo("Simulation");
+        assertThat(result.problemUnderstanding()).contains("leq");
+    }
 }

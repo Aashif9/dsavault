@@ -5,20 +5,24 @@ import Link from "next/link";
 import { Tags, FileDown, ArrowRight } from "lucide-react";
 import { apiFetch, downloadPdf } from "@/lib/api";
 import { DashboardData, TopicMeta } from "@/lib/types";
+import { CardsSkeleton } from "@/components/LoadingSkeleton";
 
 export default function TopicsPage() {
   const [topics, setTopics] = useState<TopicMeta[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiFetch<TopicMeta[]>("/api/v1/topics").then(setTopics).catch(() => {});
-    apiFetch<DashboardData>("/api/v1/dashboard")
-      .then((d) => {
-        const map: Record<string, number> = {};
-        d.topicDistribution.forEach((t) => { map[t.slug] = t.count; });
-        setCounts(map);
-      })
-      .catch(() => {});
+    Promise.all([
+      apiFetch<TopicMeta[]>("/api/v1/topics").then(setTopics).catch(() => {}),
+      apiFetch<DashboardData>("/api/v1/dashboard")
+        .then((d) => {
+          const map: Record<string, number> = {};
+          d.topicDistribution.forEach((t) => { map[t.slug] = t.count; });
+          setCounts(map);
+        })
+        .catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
 
   return (
@@ -39,7 +43,10 @@ export default function TopicsPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {loading ? (
+        <CardsSkeleton count={6} />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {topics.map((t) => {
           const count = counts[t.slug] || 0;
           return (
@@ -78,7 +85,8 @@ export default function TopicsPage() {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

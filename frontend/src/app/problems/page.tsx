@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Search, FileDown, ChevronLeft, ChevronRight, Bookmark } from "lucide-react";
 import { apiFetch, downloadPdf } from "@/lib/api";
 import { PageResponse, ProblemSummary, TopicMeta } from "@/lib/types";
+import { ErrorNotice } from "@/components/ErrorNotice";
+import { TableRowsSkeleton } from "@/components/LoadingSkeleton";
 
 export default function AllProblemsPage() {
   const [data, setData] = useState<PageResponse<ProblemSummary> | null>(null);
@@ -18,6 +20,7 @@ export default function AllProblemsPage() {
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,9 +35,11 @@ export default function AllProblemsPage() {
     if (approach) params.set("approach", approach);
     if (analysisStatus) params.set("analysisStatus", analysisStatus);
 
+    setLoading(true);
     apiFetch<PageResponse<ProblemSummary>>(`/api/v1/problems?${params.toString()}`)
       .then((res) => { setError(null); setData(res); })
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load problems"));
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load problems"))
+      .finally(() => setLoading(false));
   }, [search, topic, difficulty, approach, analysisStatus, sortBy, page]);
 
   const toggleSelect = (id: string) => {
@@ -87,11 +92,7 @@ export default function AllProblemsPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-500">
-          {error}
-        </div>
-      )}
+      {error && <ErrorNotice message={error} />}
 
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -193,11 +194,13 @@ export default function AllProblemsPage() {
             </div>
           </div>
         ))}
-        {(!data || data.content.length === 0) && (
+        {loading ? (
+          <TableRowsSkeleton rows={5} />
+        ) : (!data || data.content.length === 0) ? (
           <div className="px-4 py-10 text-center text-xs text-slate-500">
-            No problems match your filters. Import your LeetCode profile or upload an export file to get started.
+            No problems match your filters. Import your LeetCode profile to get started.
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Desktop Table */}
@@ -268,13 +271,19 @@ export default function AllProblemsPage() {
                   </td>
                 </tr>
               ))}
-              {(!data || data.content.length === 0) && (
+              {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-slate-500">
-                    No problems match your filters. Import your LeetCode profile or upload an export file to get started.
+                  <td colSpan={10}>
+                    <TableRowsSkeleton rows={6} />
                   </td>
                 </tr>
-              )}
+              ) : (!data || data.content.length === 0) ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-10 text-center text-slate-500">
+                    No problems match your filters. Import your LeetCode profile to get started.
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>

@@ -1,15 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Key, Save, Copy, Check, RefreshCw } from "lucide-react";
-import { apiFetch, retryPendingAiAnalyses } from "@/lib/api";
+import { Key, Save, Copy, Check, RefreshCw, Square } from "lucide-react";
+import { apiFetch, retryPendingAiAnalyses, stopPendingAiAnalyses } from "@/lib/api";
 import { DashboardData, UserProfile } from "@/lib/types";
 
 export default function SettingsPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [displayName, setDisplayName] = useState("");
-  const [preferredAiModel, setPreferredAiModel] = useState("gemini-3.8-flash");
+  const [preferredAiModel, setPreferredAiModel] = useState("gemini-3.5-flash-lite");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [authEnabled, setAuthEnabled] = useState(false);
   const [pendingAiCount, setPendingAiCount] = useState(0);
   const [retryingAi, setRetryingAi] = useState(false);
+  const [stoppingAi, setStoppingAi] = useState(false);
   const [retryMsg, setRetryMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   const refreshPendingCount = () => {
@@ -52,6 +53,23 @@ export default function SettingsPage() {
       });
     } finally {
       setRetryingAi(false);
+    }
+  };
+
+  const stopPendingAi = async () => {
+    setStoppingAi(true);
+    setRetryMsg(null);
+    try {
+      const res = await stopPendingAiAnalyses();
+      setRetryMsg({ text: res.message, isError: false });
+      refreshPendingCount();
+    } catch (e) {
+      setRetryMsg({
+        text: e instanceof Error ? e.message : "Failed to stop AI queue",
+        isError: true,
+      });
+    } finally {
+      setStoppingAi(false);
     }
   };
 
@@ -151,15 +169,26 @@ export default function SettingsPage() {
             <Save className="w-3.5 h-3.5" /> {saving ? "Saving..." : "Save Settings"}
           </button>
           {(profile?.hasGeminiApiKey || pendingAiCount > 0) && (
-            <button
-              type="button"
-              onClick={retryPendingAi}
-              disabled={retryingAi}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${retryingAi ? "animate-spin" : ""}`} />
-              {retryingAi ? "Retrying..." : "Retry AI"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={retryPendingAi}
+                disabled={retryingAi || stoppingAi}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${retryingAi ? "animate-spin" : ""}`} />
+                {retryingAi ? "Retrying..." : "Retry AI"}
+              </button>
+              <button
+                type="button"
+                onClick={stopPendingAi}
+                disabled={stoppingAi}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-md border border-red-300 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50"
+              >
+                <Square className="w-3.5 h-3.5" />
+                {stoppingAi ? "Stopping..." : "Stop AI Queue"}
+              </button>
+            </>
           )}
           {savedMsg && <span className="text-xs text-emerald-500">{savedMsg}</span>}
           {saveError && <span className="text-xs text-red-500">{saveError}</span>}
