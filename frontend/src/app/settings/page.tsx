@@ -9,7 +9,7 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [displayName, setDisplayName] = useState("");
-  const [preferredAiModel, setPreferredAiModel] = useState("gemini-3.5-flash-lite");
+  const [preferredAiModel, setPreferredAiModel] = useState("gemini-3.8-flash");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -122,7 +122,7 @@ export default function SettingsPage() {
             onChange={(e) => setPreferredAiModel(e.target.value)}
             className="w-full px-3 py-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
           >
-            {(models.length > 0 ? models : ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-pro"]).map((m) => (
+            {(models.length > 0 ? models : ["gemini-3.8-flash", "gemini-2.5-flash"]).map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
           </select>

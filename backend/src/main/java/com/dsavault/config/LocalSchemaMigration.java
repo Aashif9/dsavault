@@ -42,7 +42,7 @@ public class LocalSchemaMigration {
                 "UPDATE users SET username = 'local_vault' WHERE email = 'local@dsavault.local' AND (username IS NULL OR username = '')",
                 "UPDATE users SET legacy_owner = TRUE WHERE email = 'local@dsavault.local'",
                 "UPDATE users SET username = LOWER(REGEXP_REPLACE(SPLIT_PART(email, '@', 1), '[^a-zA-Z0-9_.-]', '_')) || '_' || SUBSTRING(CAST(id AS VARCHAR), 1, 6) WHERE username IS NULL OR username = ''",
-                "UPDATE users SET preferred_ai_model = 'gemini-3.5-flash-lite' WHERE preferred_ai_model IN ('gemini-2.5-flash', 'gemini-2.0-flash')",
+                "UPDATE users SET preferred_ai_model = 'gemini-3.8-flash' WHERE preferred_ai_model IN ('gemini-3.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash')",
                 "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS input_tokens INT",
                 "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS output_tokens INT",
                 "ALTER TABLE code_analyses ADD COLUMN IF NOT EXISTS total_tokens INT"

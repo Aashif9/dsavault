@@ -25,7 +25,7 @@ class GeminiAnalysisProviderTest {
 
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
     private static final String TEST_KEY = "test-secret-gemini-key";
-    private static final String MODEL = "gemini-2.5-flash";
+    private static final String MODEL = "gemini-3.8-flash";
     private static final String EXPECTED_URL = BASE_URL + "/models/" + MODEL + ":generateContent?key=" + TEST_KEY;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -186,6 +186,75 @@ class GeminiAnalysisProviderTest {
                 });
 
         server.verify();
+    }
+
+    @Test
+    void failsFastOnNotFound404WithoutRetrying() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND).body("Model not found"));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 3);
+
+        assertThatThrownBy(() -> provider.analyze(sampleProblem(), sampleSubmission(), MODEL))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                    assertThat(apiEx.getMessage()).contains("404");
+                });
+
+        server.verify();
+    }
+
+    @Test
+    void failsFastOnBadRequest400WithoutRetrying() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("Invalid payload"));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 3);
+
+        assertThatThrownBy(() -> provider.analyze(sampleProblem(), sampleSubmission(), MODEL))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                    assertThat(apiEx.getMessage()).contains("400");
+                });
+
+        server.verify();
+    }
+
+    @Test
+    void retriesOnTransient5xxAndSucceedsWithUsageMetadata() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(EXPECTED_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(geminiSuccessBody(true), MediaType.APPLICATION_JSON));
+
+        GeminiAnalysisProvider provider = new GeminiAnalysisProvider(
+                objectMapper, builder, TEST_KEY, BASE_URL, MODEL, 120, 2);
+
+        StructuredAnalysisResult result = provider.analyze(sampleProblem(), sampleSubmission(), MODEL);
+
+        server.verify();
+        assertThat(result.inputTokens()).isEqualTo(315);
+        assertThat(result.outputTokens()).isEqualTo(198);
+        assertThat(result.totalTokens()).isEqualTo(513);
     }
 
     @Test

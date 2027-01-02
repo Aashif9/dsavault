@@ -39,7 +39,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
             ObjectMapper objectMapper,
             @Value("${app.gemini.api-key:}") String apiKey,
             @Value("${app.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
-            @Value("${app.gemini.default-model:gemini-3.5-flash-lite}") String defaultModel,
+            @Value("${app.gemini.default-model:gemini-3.8-flash}") String defaultModel,
             @Value("${app.gemini.requests-per-minute:15}") int rpm,
             @Value("${app.gemini.max-retries:3}") int maxRetries) {
         this(objectMapper, defaultRestClientBuilder(), apiKey, baseUrl, defaultModel, rpm, maxRetries);

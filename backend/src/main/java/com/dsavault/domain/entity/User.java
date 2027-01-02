@@ -50,7 +50,7 @@ public class User {
     private String apiTokenPrefix;
 
     @Column(name = "preferred_ai_model", nullable = false, length = 80)
-    private String preferredAiModel = "gemini-3.5-flash-lite";
+    private String preferredAiModel = "gemini-3.8-flash";
 
     @Column(name = "gemini_api_key", length = 255)
     private String geminiApiKey;

@@ -30,6 +30,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -78,7 +79,7 @@ class AiAnalysisServiceTest {
         ));
 
         CodeAnalysis queued = aiAnalysisService.enqueueSubmissionAnalysis(sub, false);
-        CodeAnalysis completed = aiAnalysisService.processAnalysisSync(queued.getId(), "gemini-2.5-flash", null);
+        CodeAnalysis completed = aiAnalysisService.processAnalysisSync(queued.getId(), "gemini-3.8-flash", null);
 
         assertThat(completed.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
         assertThat(completed.getDsaPattern()).isEqualTo("Prefix Sum");
@@ -146,12 +147,29 @@ class AiAnalysisServiceTest {
                 .thenThrow(new ApiException(HttpStatus.BAD_GATEWAY, "Gemini API failed after 3 attempts: 429 Too Many Requests"));
 
         CodeAnalysis queued = aiAnalysisService.enqueueSubmissionAnalysis(sub, false);
-        CodeAnalysis failed = aiAnalysisService.processAnalysisSync(queued.getId(), "gemini-2.5-flash", null);
+        CodeAnalysis failed = aiAnalysisService.processAnalysisSync(queued.getId(), "gemini-3.8-flash", null);
 
         assertThat(failed.getStatus()).isEqualTo(AnalysisStatus.FAILED);
         assertThat(failed.getErrorMessage()).contains("429 Too Many Requests");
         assertThat(failed.getInputTokens()).isNull();
         assertThat(failed.getOutputTokens()).isNull();
         assertThat(failed.getTotalTokens()).isNull();
+
+        // Failed analyses remain retryable once provider succeeds
+        doReturn(new StructuredAnalysisResult(
+                false, "Find two indices summing to target", "Hash Map", "",
+                "HashMap", "Hashing", "Store complements", "1. Loop", "O(1) lookup",
+                "O(N^2)", "Optimal", "O(N)", "Single pass", "O(N)", "Map size",
+                "Negatives", "Loop", "Same index", "Complement map", "3Sum",
+                List.of("Hashing"), 210, 140, 350
+        )).when(aiProvider).analyze(any(), any(), anyString());
+
+        CodeAnalysis retried = aiAnalysisService.enqueueSubmissionAnalysis(sub, false);
+        CodeAnalysis recovered = aiAnalysisService.processAnalysisSync(retried.getId(), "gemini-3.8-flash", null);
+
+        assertThat(recovered.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
+        assertThat(recovered.getInputTokens()).isEqualTo(210);
+        assertThat(recovered.getOutputTokens()).isEqualTo(140);
+        assertThat(recovered.getTotalTokens()).isEqualTo(350);
     }
 }

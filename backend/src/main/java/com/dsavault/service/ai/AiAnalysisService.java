@@ -29,7 +29,9 @@ public class AiAnalysisService {
     private final ProblemTopicRepository problemTopicRepository;
     private final ImportJobRepository importJobRepository;
     private final String defaultModel;
+    private final String configuredEnvModel;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AiAnalysisService(
             AiAnalysisProvider aiProvider,
             CodeAnalysisRepository codeAnalysisRepository,
@@ -37,7 +39,8 @@ public class AiAnalysisService {
             TopicRepository topicRepository,
             ProblemTopicRepository problemTopicRepository,
             ImportJobRepository importJobRepository,
-            @Value("${app.gemini.default-model:gemini-3.5-flash-lite}") String defaultModel) {
+            @Value("${app.gemini.default-model:gemini-3.8-flash}") String defaultModel,
+            @Value("${GEMINI_MODEL:}") String configuredEnvModel) {
         this.aiProvider = aiProvider;
         this.codeAnalysisRepository = codeAnalysisRepository;
         this.submissionRepository = submissionRepository;
@@ -45,6 +48,7 @@ public class AiAnalysisService {
         this.problemTopicRepository = problemTopicRepository;
         this.importJobRepository = importJobRepository;
         this.defaultModel = defaultModel;
+        this.configuredEnvModel = configuredEnvModel != null ? configuredEnvModel.trim() : "";
     }
 
     @Transactional
@@ -102,7 +106,9 @@ public class AiAnalysisService {
             return codeAnalysisRepository.save(analysis);
         }
 
-        String model = (modelOverride != null && !modelOverride.isBlank()) ? modelOverride : defaultModel;
+        String model = !configuredEnvModel.isEmpty()
+                ? configuredEnvModel
+                : ((modelOverride != null && !modelOverride.isBlank()) ? modelOverride.trim() : defaultModel);
         analysis.setStatus(AnalysisStatus.PROCESSING);
         analysis.setAiModel(model);
         codeAnalysisRepository.save(analysis);

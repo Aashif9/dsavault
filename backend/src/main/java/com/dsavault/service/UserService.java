@@ -30,9 +30,8 @@ import java.util.UUID;
 public class UserService {
 
     public static final List<String> SUPPORTED_AI_MODELS = List.of(
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-3.5-pro"
+            "gemini-3.8-flash",
+            "gemini-2.5-flash"
     );
 
     public record AuthSession(AuthResponse response, String rawRefreshToken, long refreshExpirationSeconds) {}
@@ -82,7 +81,7 @@ public class UserService {
                     u.setRole(Role.USER);
                     u.setAccountStatus(AccountStatus.ACTIVE);
                     u.setLegacyOwner(true);
-                    u.setPreferredAiModel("gemini-3.5-flash-lite");
+                    u.setPreferredAiModel("gemini-3.8-flash");
                     return userRepository.save(u);
                 });
     }
@@ -113,7 +112,7 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(req.password()));
         user.setRole(Role.USER); // Public registration is strictly USER
         user.setAccountStatus(AccountStatus.ACTIVE);
-        user.setPreferredAiModel("gemini-3.5-flash-lite");
+        user.setPreferredAiModel("gemini-3.8-flash");
         user.setLastLoginAt(Instant.now());
         user = userRepository.save(user);
 
