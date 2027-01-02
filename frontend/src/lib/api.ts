@@ -16,7 +16,6 @@ export function setToken(token: string) {
 export function clearToken() {
   if (typeof window !== "undefined") {
     localStorage.removeItem("dsavault_token");
-    localStorage.removeItem("dsav_vault_token");
   }
 }
 
@@ -24,7 +23,14 @@ export async function getOrCreateVaultToken(): Promise<string> {
   if (typeof window !== "undefined") {
     const cached = localStorage.getItem("dsav_vault_token");
     if (cached && cached.startsWith("dsav_")) {
-      return cached;
+      try {
+        const me = await apiFetch<{ apiTokenPrefix?: string | null }>("/api/v1/me");
+        if (me?.apiTokenPrefix && cached.startsWith(me.apiTokenPrefix)) {
+          return cached;
+        }
+      } catch {
+        // Fall through to mint if /me fails or prefix differs
+      }
     }
   }
   const res = await apiFetch<{ apiToken: string }>("/api/v1/me/extension-token", { method: "POST" });

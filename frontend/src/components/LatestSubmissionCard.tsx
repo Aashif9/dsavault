@@ -126,12 +126,16 @@ export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
             href="#extract-latest"
             onClick={(e) => {
               e.preventDefault();
+              if (!vaultToken) {
+                alert("Still preparing your sync token—wait a second and drag again.");
+                return;
+              }
               alert("Drag this button to your Bookmarks Bar, open leetcode.com, and click it.");
             }}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-grab hover:bg-slate-100 dark:hover:bg-slate-800"
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-grab hover:bg-slate-100 dark:hover:bg-slate-800 ${!vaultToken ? "opacity-60" : ""}`}
           >
             <Bookmark className="w-3.5 h-3.5" />
-            Latest Bookmarklet
+            {vaultToken ? "Latest Bookmarklet" : "Preparing Bookmarklet..."}
           </a>
         </div>
       </div>
