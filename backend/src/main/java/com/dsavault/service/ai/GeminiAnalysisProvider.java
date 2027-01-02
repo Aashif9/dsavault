@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -19,6 +20,7 @@ import org.springframework.web.client.RestClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class GeminiAnalysisProvider implements AiAnalysisProvider {
@@ -126,12 +128,16 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                 }
                 lastError = e;
                 log.warn("Gemini rate limited (429) on attempt {}/{} for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
-                sleepBeforeRetry(attempt);
+                if (sanitized.contains("limit: 0")) {
+                    throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                            "Gemini quota limit is 0 for model " + chosenModel + ": " + sanitized);
+                }
+                sleepBeforeRetry(attempt, e.getResponseHeaders());
             } catch (Exception e) {
                 lastError = e;
                 String sanitized = sanitizeError(e.getMessage(), effectiveKey);
                 log.warn("Gemini API attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
-                sleepBeforeRetry(attempt);
+                sleepBeforeRetry(attempt, null);
             }
         }
         String finalMessage = lastError != null ? sanitizeError(lastError.getMessage(), effectiveKey) : "unknown";
@@ -139,14 +145,29 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                 "Gemini API failed after " + maxRetries + " attempts: " + finalMessage);
     }
 
-    private void sleepBeforeRetry(int attempt) {
-        if (attempt < maxRetries) {
-            try {
-                Thread.sleep(1500L * attempt);
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
-                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Analysis interrupted");
+    private void sleepBeforeRetry(int attempt, HttpHeaders headers) {
+        if (attempt >= maxRetries) {
+            return;
+        }
+        long delayMs = 2000L * (1L << Math.min(attempt - 1, 4)) + ThreadLocalRandom.current().nextLong(250, 750);
+        if (headers != null) {
+            String retryAfter = headers.getFirst(HttpHeaders.RETRY_AFTER);
+            if (retryAfter != null && !retryAfter.isBlank()) {
+                try {
+                    long seconds = Long.parseLong(retryAfter.trim());
+                    if (seconds > 0) {
+                        delayMs = Math.min(seconds * 1000L, 60_000L);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Fallback to exponential backoff if Retry-After is an HTTP date
+                }
             }
+        }
+        try {
+            Thread.sleep(delayMs);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Analysis interrupted");
         }
     }
 

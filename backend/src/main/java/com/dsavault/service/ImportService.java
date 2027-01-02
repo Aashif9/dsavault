@@ -377,7 +377,6 @@ public class ImportService {
         List<CodeAnalysis> toRetry = new ArrayList<>();
         toRetry.addAll(codeAnalysisRepository.findLatestByProblemUserIdAndStatus(userId, AnalysisStatus.FAILED));
         toRetry.addAll(codeAnalysisRepository.findLatestByProblemUserIdAndStatus(userId, AnalysisStatus.PENDING));
-        toRetry.addAll(codeAnalysisRepository.findLatestByProblemUserIdAndStatus(userId, AnalysisStatus.PROCESSING));
         return toRetry;
     }
 

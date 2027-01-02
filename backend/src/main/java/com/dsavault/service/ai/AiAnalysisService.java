@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class AiAnalysisService {
@@ -30,6 +32,7 @@ public class AiAnalysisService {
     private final ImportJobRepository importJobRepository;
     private final String defaultModel;
     private final String configuredEnvModel;
+    private final Set<UUID> inFlightAnalyses = ConcurrentHashMap.newKeySet();
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiAnalysisService(
@@ -96,6 +99,18 @@ public class AiAnalysisService {
 
     @Transactional
     public CodeAnalysis processAnalysisSync(UUID analysisId, String modelOverride, UUID importJobId) {
+        if (!inFlightAnalyses.add(analysisId)) {
+            log.info("Skipping overlapping analysis request for {} (already in flight)", analysisId);
+            return codeAnalysisRepository.findById(analysisId).orElse(null);
+        }
+        try {
+            return executeAnalysisSync(analysisId, modelOverride, importJobId);
+        } finally {
+            inFlightAnalyses.remove(analysisId);
+        }
+    }
+
+    private CodeAnalysis executeAnalysisSync(UUID analysisId, String modelOverride, UUID importJobId) {
         CodeAnalysis analysis = codeAnalysisRepository.findById(analysisId).orElse(null);
         if (analysis == null) return null;
 
