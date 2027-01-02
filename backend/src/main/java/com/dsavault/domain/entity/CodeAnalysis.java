@@ -88,6 +88,15 @@ public class CodeAnalysis {
     @Column(name = "related_patterns", columnDefinition = "TEXT")
     private String relatedPatterns;
 
+    @Column(name = "input_tokens")
+    private Integer inputTokens;
+
+    @Column(name = "output_tokens")
+    private Integer outputTokens;
+
+    @Column(name = "total_tokens")
+    private Integer totalTokens;
+
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
@@ -162,6 +171,12 @@ public class CodeAnalysis {
     public void setRevisionSummary(String revisionSummary) { this.revisionSummary = revisionSummary; }
     public String getRelatedPatterns() { return relatedPatterns; }
     public void setRelatedPatterns(String relatedPatterns) { this.relatedPatterns = relatedPatterns; }
+    public Integer getInputTokens() { return inputTokens; }
+    public void setInputTokens(Integer inputTokens) { this.inputTokens = inputTokens; }
+    public Integer getOutputTokens() { return outputTokens; }
+    public void setOutputTokens(Integer outputTokens) { this.outputTokens = outputTokens; }
+    public Integer getTotalTokens() { return totalTokens; }
+    public void setTotalTokens(Integer totalTokens) { this.totalTokens = totalTokens; }
     public String getErrorMessage() { return errorMessage; }
     public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
     public Instant getAnalyzedAt() { return analyzedAt; }

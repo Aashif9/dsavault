@@ -441,7 +441,8 @@ public class ProblemService {
                 a.getWhyItWorks(), a.getBruteForce(), a.getOptimizedApproach(), a.getTimeComplexity(),
                 a.getTimeComplexityExplanation(), a.getSpaceComplexity(), a.getSpaceComplexityExplanation(),
                 a.getEdgeCases(), a.getCodeWalkthrough(), a.getCommonMistakes(), a.getRevisionSummary(),
-                a.getRelatedPatterns(), a.getErrorMessage(), a.getAnalyzedAt()
+                a.getRelatedPatterns(), a.getInputTokens(), a.getOutputTokens(), a.getTotalTokens(),
+                a.getErrorMessage(), a.getAnalyzedAt()
         );
     }
 }

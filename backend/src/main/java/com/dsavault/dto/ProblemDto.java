@@ -49,6 +49,9 @@ public class ProblemDto {
             String commonMistakes,
             String revisionSummary,
             String relatedPatterns,
+            Integer inputTokens,
+            Integer outputTokens,
+            Integer totalTokens,
             String errorMessage,
             Instant analyzedAt
     ) {}

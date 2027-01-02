@@ -7,10 +7,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
@@ -31,6 +34,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
     private final long minIntervalMs;
     private long lastRequestEpochMs = 0L;
 
+    @Autowired
     public GeminiAnalysisProvider(
             ObjectMapper objectMapper,
             @Value("${app.gemini.api-key:}") String apiKey,
@@ -38,15 +42,33 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
             @Value("${app.gemini.default-model:gemini-3.5-flash-lite}") String defaultModel,
             @Value("${app.gemini.requests-per-minute:15}") int rpm,
             @Value("${app.gemini.max-retries:3}") int maxRetries) {
+        this(objectMapper, defaultRestClientBuilder(), apiKey, baseUrl, defaultModel, rpm, maxRetries);
+    }
+
+    GeminiAnalysisProvider(
+            ObjectMapper objectMapper,
+            RestClient.Builder restClientBuilder,
+            String apiKey,
+            String baseUrl,
+            String defaultModel,
+            int rpm,
+            int maxRetries) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
         this.baseUrl = baseUrl;
         this.defaultModel = defaultModel;
         this.maxRetries = Math.max(1, maxRetries);
         this.minIntervalMs = rpm > 0 ? Math.max(200L, 60_000L / rpm) : 1000L;
-        this.restClient = RestClient.builder()
+        this.restClient = restClientBuilder
                 .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                 .build();
+    }
+
+    private static RestClient.Builder defaultRestClientBuilder() {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(10_000);
+        requestFactory.setReadTimeout(60_000);
+        return RestClient.builder().requestFactory(requestFactory);
     }
 
     @Override
@@ -88,28 +110,64 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                         .body(JsonNode.class);
 
                 String rawJson = extractCandidateText(response);
-                return parseStructuredResult(rawJson);
+                UsageMetadata usage = extractUsageMetadata(response);
+                return parseStructuredResult(rawJson, usage);
             } catch (ApiException e) {
                 if (e.getStatus() == HttpStatus.SERVICE_UNAVAILABLE || e.getStatus() == HttpStatus.UNPROCESSABLE_ENTITY) {
                     throw e;
                 }
                 lastError = e;
-                log.warn("Gemini attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), e.getMessage());
+                log.warn("Gemini attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitizeError(e.getMessage(), effectiveKey));
+            } catch (HttpClientErrorException e) {
+                String sanitized = sanitizeError(e.getMessage(), effectiveKey);
+                if (e.getStatusCode().value() != 429) {
+                    log.warn("Gemini non-retryable HTTP {} for {}: {}", e.getStatusCode().value(), problem.getTitleSlug(), sanitized);
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, "Gemini API error (" + e.getStatusCode().value() + "): " + sanitized);
+                }
+                lastError = e;
+                log.warn("Gemini rate limited (429) on attempt {}/{} for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
+                sleepBeforeRetry(attempt);
             } catch (Exception e) {
                 lastError = e;
-                log.warn("Gemini API attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), e.getMessage());
-                if (attempt < maxRetries) {
-                    try {
-                        Thread.sleep(1500L * attempt);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Analysis interrupted");
-                    }
-                }
+                String sanitized = sanitizeError(e.getMessage(), effectiveKey);
+                log.warn("Gemini API attempt {}/{} failed for {}: {}", attempt, maxRetries, problem.getTitleSlug(), sanitized);
+                sleepBeforeRetry(attempt);
             }
         }
+        String finalMessage = lastError != null ? sanitizeError(lastError.getMessage(), effectiveKey) : "unknown";
         throw new ApiException(HttpStatus.BAD_GATEWAY,
-                "Gemini API failed after " + maxRetries + " attempts: " + (lastError != null ? lastError.getMessage() : "unknown"));
+                "Gemini API failed after " + maxRetries + " attempts: " + finalMessage);
+    }
+
+    private void sleepBeforeRetry(int attempt) {
+        if (attempt < maxRetries) {
+            try {
+                Thread.sleep(1500L * attempt);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Analysis interrupted");
+            }
+        }
+    }
+
+    private String sanitizeError(String message, String key) {
+        if (message == null) return "unknown";
+        if (key == null || key.isBlank()) return message;
+        return message.replace(key, "***");
+    }
+
+    private record UsageMetadata(Integer inputTokens, Integer outputTokens, Integer totalTokens) {}
+
+    private UsageMetadata extractUsageMetadata(JsonNode response) {
+        if (response == null) return new UsageMetadata(null, null, null);
+        JsonNode usage = response.path("usageMetadata");
+        if (usage.isMissingNode() || usage.isNull()) {
+            return new UsageMetadata(null, null, null);
+        }
+        Integer inputTokens = usage.hasNonNull("promptTokenCount") ? usage.get("promptTokenCount").asInt() : null;
+        Integer outputTokens = usage.hasNonNull("candidatesTokenCount") ? usage.get("candidatesTokenCount").asInt() : null;
+        Integer totalTokens = usage.hasNonNull("totalTokenCount") ? usage.get("totalTokenCount").asInt() : null;
+        return new UsageMetadata(inputTokens, outputTokens, totalTokens);
     }
 
     private synchronized void throttle() {
@@ -145,7 +203,7 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
         return text;
     }
 
-    private StructuredAnalysisResult parseStructuredResult(String rawJson) {
+    private StructuredAnalysisResult parseStructuredResult(String rawJson, UsageMetadata usage) {
         try {
             String cleaned = rawJson.trim();
             int firstBrace = cleaned.indexOf('{');
@@ -186,7 +244,10 @@ public class GeminiAnalysisProvider implements AiAnalysisProvider {
                     node.path("commonMistakes").asText(""),
                     node.path("revisionSummary").asText(""),
                     node.path("relatedPatterns").asText(""),
-                    topics
+                    topics,
+                    usage.inputTokens(),
+                    usage.outputTokens(),
+                    usage.totalTokens()
             );
         } catch (Exception e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Failed to parse Gemini JSON response: " + e.getMessage());

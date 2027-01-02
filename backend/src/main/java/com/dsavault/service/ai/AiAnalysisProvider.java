@@ -29,6 +29,9 @@ public interface AiAnalysisProvider {
             String commonMistakes,
             String revisionSummary,
             String relatedPatterns,
-            List<String> suggestedTopics
+            List<String> suggestedTopics,
+            Integer inputTokens,
+            Integer outputTokens,
+            Integer totalTokens
     ) {}
 }

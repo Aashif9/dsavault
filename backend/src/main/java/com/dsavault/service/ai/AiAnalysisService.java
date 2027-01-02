@@ -148,6 +148,9 @@ public class AiAnalysisService {
         a.setCommonMistakes(r.commonMistakes());
         a.setRevisionSummary(r.revisionSummary());
         a.setRelatedPatterns(r.relatedPatterns());
+        a.setInputTokens(r.inputTokens());
+        a.setOutputTokens(r.outputTokens());
+        a.setTotalTokens(r.totalTokens());
     }
 
     private void attachSuggestedTopics(Problem problem, List<String> topicNames) {
@@ -204,6 +207,9 @@ public class AiAnalysisService {
         copy.setCommonMistakes(cached.getCommonMistakes());
         copy.setRevisionSummary(cached.getRevisionSummary());
         copy.setRelatedPatterns(cached.getRelatedPatterns());
+        copy.setInputTokens(0);
+        copy.setOutputTokens(0);
+        copy.setTotalTokens(0);
         copy.setAnalyzedAt(Instant.now());
         return copy;
     }
