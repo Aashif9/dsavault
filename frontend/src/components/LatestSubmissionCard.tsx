@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Zap, Sparkles, CheckCircle2, AlertCircle, Bookmark, RefreshCw } from "lucide-react";
+import { Zap, Sparkles, CheckCircle2, AlertCircle, Bookmark } from "lucide-react";
 import { apiFetch, getOrCreateVaultToken } from "@/lib/api";
 import { LatestSubmissionResult } from "@/lib/types";
 
@@ -15,8 +15,6 @@ function buildLatestOnlyBookmarklet(apiBase: string, vaultToken: string): string
 
 export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
   const [latest, setLatest] = useState<LatestSubmissionResult | null>(null);
-  const [extensionReady, setExtensionReady] = useState(false);
-  const [extracting, setExtracting] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vaultToken, setVaultToken] = useState("");
@@ -43,46 +41,7 @@ export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
   useEffect(() => {
     loadStatus();
     getOrCreateVaultToken().then(setVaultToken).catch(() => {});
-
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== window || !event.data) return;
-      if (event.data.type === "DSA_VAULT_EXTENSION_READY") {
-        setExtensionReady(true);
-      }
-      if (event.data.type === "DSA_VAULT_SYNC_PROGRESS") {
-        const st = event.data.state;
-        if (!st) return;
-        setExtracting(Boolean(st.running));
-        if (st.error) {
-          setError(st.error);
-        }
-        if (st.latestResult) {
-          setError(null);
-          setLatest(st.latestResult);
-          onSynced?.();
-        }
-      }
-    };
-    window.addEventListener("message", onMessage);
-    window.postMessage({ type: "DSA_VAULT_PING_EXTENSION" }, "*");
-    return () => window.removeEventListener("message", onMessage);
-  }, [bmHref]);
-
-  const handleExtractLatest = () => {
-    setError(null);
-    if (!extensionReady) {
-      setError("Extension not detected in this tab. Drag 'Extract Latest (Bookmarklet)' to your Bookmarks Bar and click it on leetcode.com, or reload the extension.");
-      return;
-    }
-    setExtracting(true);
-    window.postMessage(
-      {
-        type: "DSA_VAULT_EXTRACT_LATEST",
-        payload: { vaultUrl: apiBase },
-      },
-      "*"
-    );
-  };
+  }, []);
 
   const handleAnalyzeWithAi = async () => {
     if (!latest?.problemId) return;
@@ -105,45 +64,61 @@ export function LatestSubmissionCard({ onSynced }: { onSynced?: () => void }) {
         <div>
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h2 className="text-sm font-semibold">Extract Latest Submission</h2>
+            <h2 className="text-sm font-semibold">Sync Latest Submission</h2>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Fetches only your newest accepted submission without re-running the full historical import.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExtractLatest}
-            disabled={extracting}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${extracting ? "animate-spin" : ""}`} />
-            {extracting ? "Extracting..." : "Extract Latest Submission"}
-          </button>
-          <a
-            ref={bmRef}
-            href="#extract-latest"
-            onClick={(e) => {
-              e.preventDefault();
-              if (!vaultToken) {
-                alert("Still preparing your sync token—wait a second and drag again.");
-                return;
-              }
-              alert("Drag this button to your Bookmarks Bar, open leetcode.com, and click it.");
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-grab hover:bg-slate-100 dark:hover:bg-slate-800 ${!vaultToken ? "opacity-60" : ""}`}
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            {vaultToken ? "Latest Bookmarklet" : "Preparing Bookmarklet..."}
-          </a>
+        <a
+          ref={bmRef}
+          href="#extract-latest"
+          onClick={(e) => {
+            e.preventDefault();
+            if (!vaultToken) {
+              alert("Still preparing your sync token—wait a second and drag again.");
+              return;
+            }
+            alert("Drag this button to your Bookmarks Bar, open leetcode.com, and click it.");
+          }}
+          className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-grab shrink-0 ${!vaultToken ? "opacity-60" : ""}`}
+        >
+          <Bookmark className="w-3.5 h-3.5" />
+          {vaultToken ? "Latest Bookmarklet" : "Preparing Bookmarklet..."}
+        </a>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-md border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3 text-xs">
+        <div className="flex items-start gap-2">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold text-[11px] shrink-0">
+            1
+          </span>
+          <span className="text-slate-600 dark:text-slate-300">
+            <strong className="text-slate-900 dark:text-slate-100">Drag</strong> <span className="font-medium">Latest Bookmarklet</span> to your browser&apos;s Bookmarks Bar.
+          </span>
+        </div>
+        <div className="flex items-start gap-2">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold text-[11px] shrink-0">
+            2
+          </span>
+          <span className="text-slate-600 dark:text-slate-300">
+            <strong className="text-slate-900 dark:text-slate-100">Open</strong> <span className="font-mono">leetcode.com</span> while signed in after submitting.
+          </span>
+        </div>
+        <div className="flex items-start gap-2">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 font-semibold text-[11px] shrink-0">
+            3
+          </span>
+          <span className="text-slate-600 dark:text-slate-300">
+            <strong className="text-slate-900 dark:text-slate-100">Click</strong> the bookmarklet to sync your latest accepted code here.
+          </span>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 shrink-0" /> {error}</span>
-          <button onClick={handleExtractLatest} className="underline shrink-0">Retry</button>
+        <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-center gap-1.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
